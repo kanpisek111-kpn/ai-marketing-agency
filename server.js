@@ -143,22 +143,22 @@ function buildInitialPostingSteps(channels = {}, platforms = []) {
     {
       platform: "Facebook",
       icon: "📘",
-      targetUrl: channels.fbUrl || "https://facebook.com/YourPage"
+      targetUrl: channels.fbUrl || ""
     },
     {
       platform: "TikTok",
       icon: "🎵",
-      targetUrl: channels.tiktokUrl || "https://tiktok.com/@yourchannel"
+      targetUrl: channels.tiktokUrl || "(ยังไม่ได้ผูกช่อง)"
     },
     {
       platform: "Instagram",
       icon: "📸",
-      targetUrl: channels.igUrl || "https://instagram.com/yourbrand"
+      targetUrl: channels.igUrl || "(ยังไม่ได้ผูกช่อง)"
     },
     {
       platform: "LINE OA",
       icon: "💬",
-      targetUrl: channels.lineUrl || "https://lin.ee/yourbrand"
+      targetUrl: channels.lineUrl || ""
     }
   ];
 
@@ -326,7 +326,7 @@ async function executeCampaignPipeline(campaignId) {
     saveDB(db);
     broadcastEvent("campaign_updated", { campaign });
 
-    const pageAnalysis = await analyzeBrandPageDeeply(targetBrandForAudit);
+    const pageAnalysis = await analyzeBrandPageDeeply(targetBrandForAudit, db);
     campaign.pageAnalysis = pageAnalysis;
     campaign.brief.pageAnalysis = pageAnalysis;
     targetBrandForAudit.lastPageAnalysis = pageAnalysis;
@@ -934,7 +934,7 @@ const server = http.createServer(async (req, res) => {
 
       const analyses = [];
       for (const brand of targets) {
-        const analysis = await analyzeBrandPageDeeply(brand);
+        const analysis = await analyzeBrandPageDeeply(brand, db);
         brand.lastPageAnalysis = analysis;
         if (analysis.realPhone && !brand.contactPhone) {
           brand.contactPhone = analysis.realPhone;

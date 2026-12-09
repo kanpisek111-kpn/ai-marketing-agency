@@ -123,35 +123,39 @@ async function generateSimulatedResponse({ agent, brief }) {
   const bullet3 = customBulletPoints[2] || `ดูแลครบวงจร ปรึกษาฟรี ประเมินราคาชัดเจน มีผลงานจริงการันตี (เป้าหมายแคมเปญ: ${goal})`;
 
   const ch = brief.channels || {};
-  const fbLink = ch.fbUrl || "https://facebook.com/YourBrandPage";
-  const ttLink = ch.tiktokUrl || "https://tiktok.com/@yourbrand";
-  const igLink = ch.igUrl || "https://instagram.com/yourbrand";
-  const lineLink = ch.lineUrl || "https://lin.ee/yourbrand";
+  const fbLink = ch.fbUrl || "";
+  const ttLink = ch.tiktokUrl || "";
+  const igLink = ch.igUrl || "";
+  const lineLink = ch.lineUrl || "";
   const webLink = ch.websiteUrl || "";
   const shopLink = ch.shopUrl || "";
-  const phone = ch.contactPhone || "";
+  const phone = brief.pageAnalysis?.realPhone || ch.contactPhone || "";
+
+  const shortBrandName = String(brief.pageAnalysis?.pageName || brand.split("—")[0] || brand).trim();
+  const todayPlan = brief.pageAnalysis?.todayPlan || null;
+  const niche = brief.pageAnalysis?.niche || "general";
 
   const channelSummaryBlock = [
-    `- 📘 **Facebook Page:** ${fbLink}`,
-    `- 🎵 **TikTok Channel:** ${ttLink}`,
-    `- 📸 **Instagram:** ${igLink}`,
-    `- 💬 **LINE OA (ปิดการขาย):** ${lineLink}`,
+    fbLink ? `- 📘 **Facebook Page:** ${fbLink}` : null,
+    ttLink ? `- 🎵 **TikTok Channel:** ${ttLink}` : null,
+    igLink ? `- 📸 **Instagram:** ${igLink}` : null,
+    lineLink ? `- 💬 **LINE OA (ปิดการขาย):** ${lineLink}` : null,
     webLink ? `- 🌐 **Website:** ${webLink}` : null,
     shopLink ? `- 🛒 **Shopee/Lazada:** ${shopLink}` : null,
     phone ? `- 📞 **เบอร์ติดต่อ:** ${phone}` : null
   ]
     .filter(Boolean)
-    .join("\n");
+    .join("\n") || `- 📘 **เพจหลัก:** ${shortBrandName}`;
 
   const ctaFooterBlock = [
-    `📌 **ช่องทางสั่งซื้อ / สอบถามโปรโมชันพิเศษ:**`,
-    `💬 ทัก LINE OA ด่วน: ${lineLink}`,
-    `📘 Inbox เพจ Facebook: ${fbLink}`,
-    `🎵 ติดตามรีวิวบน TikTok: ${ttLink}`,
-    `📸 Instagram: ${igLink}`,
-    shopLink ? `🛒 ช้อปผ่าน Shopee/Lazada: ${shopLink}` : null,
-    webLink ? `🌐 เว็บไซต์หลัก: ${webLink}` : null,
-    phone ? `📞 โทรปรึกษาด่วน: ${phone}` : null
+    `📌 **สนใจสอบถาม / ประเมินราคาฟรี:**`,
+    fbLink ? `💬 ทัก Inbox เพจ: ${fbLink}` : `💬 ทักแชทเพจ ${shortBrandName} ได้เลย`,
+    lineLink ? `📲 แอด LINE OA: ${lineLink}` : null,
+    phone ? `📞 โทรสอบถามด่วน: ${phone}` : null,
+    ttLink ? `🎵 ติดตาม TikTok: ${ttLink}` : null,
+    igLink ? `📸 Instagram: ${igLink}` : null,
+    shopLink ? `🛒 ช้อปออนไลน์: ${shopLink}` : null,
+    webLink ? `🌐 เว็บไซต์: ${webLink}` : null
   ]
     .filter(Boolean)
     .join("\n> ");
@@ -264,47 +268,81 @@ ${realAuditBlock}
 * **Facebook Ad Destination:** Inbox ของเพจ \`${fbLink}\`
 * **Call-to-Action Link เสริม:** \`${lineLink}\` ${shopLink ? `และ \`${shopLink}\`` : ""}`;
 
-    case "content_copywriter":
-      return `### ✍️ ชิ้นงานคอนเทนต์พร้อมลิงก์เพจของคุณ (คัดลอกหรือกดสั่งโพสต์ลงเพจได้ทันที!) โดย ${agent.name}
-**สำหรับแคมเปญ:** ${brand}
-**บรีฟคำสั่งหลัก:** ${details}
+    case "content_copywriter": {
+      const headline = todayPlan?.title || brief.autonomousAngle || shortBrandName;
+      const hookBody = todayPlan?.angle || `ยกระดับคุณภาพและความคุ้มค่าด้วยงานมาตรฐานจาก ${shortBrandName}`;
+      const mainCta = todayPlan?.cta || "ทักแชทสอบถามรายละเอียดเพิ่มเติมได้ตลอดครับ";
+
+      let nicheBullets = [
+        `มาตรฐานงานคุณภาพ ใส่ใจทุกรายละเอียด ตรงปก 100%`,
+        `ทีมงานมืออาชีพให้คำปรึกษาฟรี คุมงบได้จริง ไม่บานปลาย`,
+        `ดูแลตั้งแต่เริ่มต้นจนส่งมอบ พร้อมรับประกันความพึงพอใจ`
+      ];
+      let nicheHashtags = `#${shortBrandName.replace(/\s+/g, "")} #โปรโมชันพิเศษ #รีวิวลูกค้าจริง`;
+
+      if (niche === "builtin") {
+        nicheBullets = [
+          `ออกแบบภาพ 3D ให้เห็นห้องจริงก่อนผลิต หมดกังวลเรื่องงานไม่ตรงปก`,
+          `คัดสรรวัสดุเกรดพรีเมียม ทนชื้น แข็งแรง ใช้งานได้ยาวนาน`,
+          `งานติดตั้งเนี้ยบทุกรอยต่อ เก็บสายไฟมิดชิด โดยทีมช่างมืออาชีพเชียงใหม่`,
+          `วัดพื้นที่หน้างานฟรี ราคาโปร่งใส คุมงบได้จริง ไม่มีบวกเพิ่มภายหลัง`
+        ];
+        nicheHashtags = `#KPNบิ้วอิน #บิ้วอินเชียงใหม่ #ตกแต่งภายในเชียงใหม่ #เฟอร์นิเจอร์บิ้วอิน #แต่งบ้านหรู`;
+      } else if (niche === "construction") {
+        nicheBullets = [
+          `รับสร้างบ้านและรีโนเวทตามงบประมาณจริง (งบไม่เกิน 1 ล้านก็เป็นเจ้าของบ้านได้)`,
+          `พร้อมบริการดูแลเดินเรื่องสินเชื่อธนาคารครบวงจร ช่วยเช็กวงเงินกู้ฟรี`,
+          `ออกแบบและขออนุญาตก่อสร้างถูกต้องตามกฎหมาย มีสัญญาชัดเจน`,
+          `แบ่งจ่ายตามงวดงานจริง ควบคุมงานโดยทีมวิศวกรและช่างมืออาชีพ การันตีไม่ทิ้งงาน`
+        ];
+        nicheHashtags = `#KPNConstruction #รับสร้างบ้านเชียงใหม่ #รับสร้างบ้านลำพูน #รีโนเวทบ้านภาคเหนือ #กู้สร้างบ้าน`;
+      } else if (niche === "pet") {
+        nicheBullets = [
+          `เบาะหนานุ่มพิเศษ รองรับสรีระและข้อต่อของน้องหมาได้ดี หลับสนิทตลอดคืน`,
+          `ดีไซน์มินิมอลละมุน วางมุมไหนของบ้านหรือคอนโดก็สวยเข้ากับการแต่งบ้าน`,
+          `มาพร้อมชุดเบาะนุ่มและหมอนเข้าชุด ครบเซตพร้อมให้เจ้าตัวเล็กขึ้นนอนทันที`,
+          `ตัดเย็บประณีต ปลอดภัยต่อสัตว์เลี้ยง ดูแลทำความสะอาดง่าย ใช้งานได้นานไม่ยุบแบน`
+        ];
+        nicheHashtags = `#บ้านรักน้องหมา #เตียงน้องหมา #ที่นอนหมา #ของใช้สัตว์เลี้ยง #ทาสหมา`;
+      }
+
+      return `### ✍️ ชิ้นงานคอนเทนต์ภาษาไทยระดับมืออาชีพ (พร้อมโพสต์ทันที) โดย ${agent.name}
+**เพจ:** ${shortBrandName} ${todayPlan ? `| **แผนประจำ${todayPlan.dayName}:** ${todayPlan.pillar}` : ""}
 
 ---
 
-#### 1. 📱 โพสต์ขายของสำหรับเพจ Facebook & IG (สไตล์ป้ายยา + แนบลิงก์เพจครบ)
-> 🔥 **มองหา "${brand}" ที่ตอบโจทย์ครบ จบในที่เดียวอยู่ใช่ไหม?** ✨
+#### 1. 📱 แคปชันโพสต์หลักสำหรับ Facebook / LINE OA (ภาษาธรรมชาติ อ่านลื่น ปิดการขายได้จริง)
+> ✨ **${headline}**
 >
-> ใครที่กำลังวางแผนหรือมองหาบริการ/สินค้าคุณภาพจาก **${brand}** ห้ามพลาดโพสต์นี้เลยครับ 👇
+> ${hookBody}
 >
-> 💡 **ทำไมลูกค้าถึงไว้วางใจเลือก ${brand}?**
-> ✅ ${bullet1}
-> ✅ ${bullet2}
-> ✅ ${bullet3}
+> 💡 **ทำไมลูกค้าถึงไว้วางใจเลือก ${shortBrandName}?**
+${nicheBullets.map((b) => `> ✅ ${b}`).join("\n")}
 >
-> 🎁 **โปรโมชันพิเศษเฉพาะลูกค้าที่ทักมาจากเพจวันนี้!**
-> รับสิทธิ์ประเมินราคา/ปรึกษาฟรี พร้อมส่วนลดและสิทธิพิเศษประจำเดือนทันที!
+> 🎁 **${mainCta}**
 >
 > ${ctaFooterBlock}
-
----
-
-#### 2. 📱 โพสต์โปรโมชันด่วน (Flash Sale สำหรับโพสต์ลงเพจ Facebook / บรอดแคสต์ LINE)
-> ⚡ **โปรพิเศษจาก ${brand} — เปิดรับคิวด่วนจำนวนจำกัด!** ⚡
-> 🎯 ไฮไลท์: ${details}
-> • ต่อที่ 1: รับสิทธิ์ราคาโปรโมชันพิเศษเฉพาะเดือนนี้
-> • ต่อที่ 2: ฟรี! ให้คำปรึกษาและดูแลโดยทีมงานมืออาชีพ
 >
-> 👉 ทักแชทรับสิทธิ์ด่วนที่ LINE: ${lineLink}
-> 👉 หรือทัก Inbox เพจ: ${fbLink}
+> ${nicheHashtags}
 
 ---
 
-#### 3. 🎬 สคริปต์วิดีโอสั้นสำหรับช่อง TikTok (${ttLink}) & IG Reels (${igLink})
-| วินาที | ภาพในคลิป (Visual) | บทพูด (Voiceover) | ข้อความขึ้นจอ (On-Screen Text) |
+#### 2. 📱 โพสต์สั้นกระชับ (สำหรับส่งบรอดแคสต์ LINE OA / อัปเดตหน้าเพจ)
+> 🔥 **${shortBrandName} — ${headline}**
+> ${nicheBullets.slice(0, 2).map((b) => `• ${b}`).join("\n> ")}
+> 👉 ${mainCta}
+${phone ? `> 📞 โทร: ${phone}` : ""}
+${fbLink ? `> 📘 Inbox เพจ: ${fbLink}` : ""}
+
+---
+
+#### 3. 🎬 สคริปต์คลิปสั้น Reels / TikTok (30 วินาที)
+| วินาที | ภาพในคลิป (Visual) | บทพูด (Voiceover) | ข้อความขึ้นจอ |
 | :--- | :--- | :--- | :--- |
-| **0:00-0:04 (Hook)** | ซูมเข้าหาตัวสินค้าพร้อมทำหน้าตื่นเต้น | "หยุดเลื่อนก่อน! ถ้าคุณกำลังมองหา ${brand} ที่คุ้มที่สุด ต้องดูคลิปนี้ให้จบ!" | อย่าเพิ่งตัดสินใจ ถ้ายังไม่เห็นสิ่งนี้! 🚨 |
-| **0:04-0:15 (Pain & Solution)** | โชว์การใช้งานจริงของ ${brand} แบบชัดๆ | "บอกเลยว่าตัวนี้ตอบโจทย์สุดๆ ทั้งสะดวก คุ้มค่า และเห็นผลจริงจนลูกค้ากลับมาซื้อซ้ำ" | 3 เหตุผลที่คนเลือก ${brand} ✅ |
-| **0:15-0:30 (CTA ชี้เข้าลิงก์)** | ชี้ไปที่ลิงก์หน้าโปรไฟล์ TikTok (${ttLink}) | "ใครอยากได้โปรลับเฉพาะคนดูคลิปนี้ กดลิงก์หน้าโปรไฟล์ทัก LINE ${lineLink} รับสิทธิ์ได้เลย!" | กดลิงก์หน้าโปรไฟล์รับโปรทันที! 🎁👇 |`;
+| **0:00-0:04 (Hook)** | เปิดภาพสวยชัดที่สุดทันที | "${headline}" | หยุดดูก่อน! ✨ |
+| **0:04-0:18 (จุดเด่น)** | ซูมดีเทลจริง 3 มุม | "${nicheBullets[0]} และ${nicheBullets[1]}" | งานจริงตรงปก 100% ✅ |
+| **0:18-0:30 (CTA)** | โชว์ชื่อเพจ ${shortBrandName} | "${mainCta}" | ทักแชทรับสิทธิ์เลย 👇 |`;
+    }
 
     case "creative_director":
       return `### 🎨 คอนเซปต์ภาพโฆษณาประจำเพจ & AI Media Prompts โดย ${agent.name}
@@ -339,31 +377,35 @@ Vertical 9:16 commercial video, smooth slow-motion orbital camera movement aroun
 \`\`\``;
 
     case "social_scheduler_line":
-    default:
-      return `### 📲 ตารางโพสต์ลงเพจ 7 วัน & ระบบสั่งโพสต์อัตโนมัติ โดย ${agent.name}
-**ผูกกับช่องทางของคุณเรียบร้อย:**
-* 📘 **Facebook:** ${fbLink}
-* 🎵 **TikTok:** ${ttLink}
-* 📸 **Instagram:** ${igLink}
-* 💬 **LINE OA:** ${lineLink}
+    default: {
+      const weeklyPlan = brief.pageAnalysis?.weeklyPlan || [];
+      const tableRows =
+        weeklyPlan.length > 0
+          ? weeklyPlan
+              .map(
+                (d) =>
+                  `| **${d.dayName}** | ${d.bestTime} | ${d.pillar} | ${d.title} | ${d.format} |`
+              )
+              .join("\n")
+          : `| **วันจันทร์–อาทิตย์** | 09:30 น. | คอนเทนต์สลับความรู้-ผลงาน-โปรโมชัน | แคมเปญประจำวันของ ${shortBrandName} | ภาพ 8K + แคปชันขาย |`;
+
+      return `### 📲 ตารางโพสต์ระดับมืออาชีพ 7 วัน (จันทร์–อาทิตย์) & แผนรายงานผล โดย ${agent.name}
+**ช่องทางหลักของเพจ ${shortBrandName}:**
+${channelSummaryBlock}
 
 ---
 
-#### 1. 📅 ตารางโพสต์คอนเทนต์ 7 วันแยกตามลิงก์เพจของคุณ
-| วัน | เวลาทอง | ช่องทางเพจที่จะโพสต์ | หัวข้อคอนเทนต์ | รูปแบบสื่อ |
+#### 1. 📅 ตารางคอนเทนต์รายวัน (จันทร์–อาทิตย์)
+| วัน | เวลาทอง | แนวทางคอนเทนต์ | หัวข้อโพสต์ที่แนะนำ | รูปแบบสื่อ |
 | :--- | :--- | :--- | :--- | :--- |
-| **วันที่ 1 (จันทร์)** | 11:30 น. | 📘 FB (${fbLink}) & 📸 IG | เปิดตัวจุดเด่น ${brand} พร้อมลิงก์ทักแชท | ภาพเดี่ยว Hero 4:5 |
-| **วันที่ 2 (อังคาร)** | 19:30 น. | 🎵 TikTok (${ttLink}) | คลิปสั้น 30 วิ: 3 เหตุผลที่ต้องเลือก ${brand} | วิดีโอสั้น 9:16 |
-| **วันที่ 3 (พุธ)** | 12:00 น. | 📘 FB (${fbLink}) | อัลบั้มความรู้ + ป้ายยา ${brand} | อัลบั้มภาพ 4 หน้า |
-| **วันที่ 4 (พฤหัสบดี)** | 20:00 น. | 🎵 TikTok (${ttLink}) & 📸 IG Reels | คลิปเปรียบเทียบความคุ้มค่า + ชี้เข้า Bio | วิดีโอสั้น 9:16 |
-| **วันที่ 5 (ศุกร์)** | 18:00 น. | 📘 FB & 📸 IG (${igLink}) | รวมรีวิวความประทับใจจากลูกค้าจริง | อัลบั้มรีวิว Social Proof |
-| **วันที่ 6 (เสาร์)** | 10:30 น. | 💬 LINE OA (${lineLink}) & 📘 FB | 🔥 บรอดแคสต์โปรพิเศษเฉพาะสุดสัปดาห์ | Rich Message + โพสต์โปร |
-| **วันที่ 7 (อาทิตย์)** | 20:00 น. | ทุกช่องทาง (FB / IG / TikTok) | โค้งสุดท้าย! ปิดรับสิทธิ์โปรพิเศษเดือนนี้ | ภาพ Flash Deal |
+${tableRows}
 
 ---
 
-#### 2. 🚀 วิธีให้ระบบไปโพสต์ทำงานแทนบนเพจจริงของคุณ
-* **กดปุ่ม "📤 สั่งโพสต์ลงเพจทันที (FB / IG / TikTok)" ด้านบนของหน้าต่างนี้** เพื่อส่งแคปชันและแผนงานไปโพสต์ที่เพจของคุณผ่าน Facebook Graph API หรือ Automation Webhook ได้ทันที!`;
+#### 2. 📈 ระบบติดตามและรายงานผลอัตโนมัติ
+* ✅ ทุกเช้า **09:30 น.** ระบบจะวิเคราะห์เพจจริง เลือกหัวข้อประจำวันตามตารางด้านบน แล้วส่งรายงานวิเคราะห์ + รูป + แคปชันเข้า **LINE OA**
+* ✅ หลังโพสต์สำเร็จ ระบบจะส่งใบสรุปผลสถานะการโพสต์และเก็บสถิติลงรายงานผลของเพจทันที`;
+    }
   }
 }
 

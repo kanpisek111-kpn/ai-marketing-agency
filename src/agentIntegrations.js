@@ -236,6 +236,20 @@ function generateAutonomousBriefForBrand(brandProfile = {}, pageAnalysis = null)
     ];
   }
 
+  // ถ้ามีแผนคอนเทนต์ประจำวันจาก Deep Page Analyzer ให้ยึดแผนของวันนี้เป็นหลัก (จันทร์–อาทิตย์ ไม่ซ้ำแนวกัน!)
+  if (pageAnalysis?.todayPlan?.title) {
+    const tp = pageAnalysis.todayPlan;
+    return {
+      productName: `${name} — ${tp.title}`,
+      goal: brandProfile.goalDefault || "สร้างการรับรู้และดึงลูกค้าทักแชท/LINE ปิดการขาย",
+      targetAudience: brandProfile.targetAudienceDefault || "ลูกค้ากลุ่มเป้าหมายหลักของเพจ",
+      budget: brandProfile.budgetDefault || "15,000 บาท/เดือน",
+      platforms: ["Facebook", "Instagram", "TikTok", "LINE OA"],
+      commandText: `${tp.angle} | CTA: ${tp.cta}`,
+      autonomousAngle: tp.title
+    };
+  }
+
   // เลือกมุมที่ไม่ซ้ำกับโพสต์ล่าสุดของเพจ (ถ้ามีข้อมูลวิเคราะห์เพจจริง)
   const recentTextBlob = (pageAnalysis?.recentTopics || []).join(" ").toLowerCase();
   const nonDuplicateAngles = angles.filter((a) => !recentTextBlob.includes(a.theme.slice(0, 18).toLowerCase()));

@@ -3174,31 +3174,99 @@ function renderDeepPageAnalysisCard() {
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;");
 
+  const perf = a.performance || {};
+  const todayIdx = a.todayPlan?.dayIndex;
+
   const strengthsHtml = (a.strengths || []).map((s) => `<li>✅ ${esc(s)}</li>`).join("");
   const gapsHtml = (a.gaps || []).map((g) => `<li style="color:#fcd34d;">⚠️ ${esc(g)}</li>`).join("");
-  const recentHtml = (a.recentTopics || []).slice(0, 3).map((t) => `<li style="color:#94a3b8;">📜 ${esc(t)}</li>`).join("");
+  const competitorsHtml = (a.competitors || []).map((c) => `<li>⚔️ ${esc(c)}</li>`).join("");
+  const howToWinHtml = (a.howToWin || []).map((w, i) => `<li>🏆 <strong>ท่าไม้ตาย ${i + 1}:</strong> ${esc(w)}</li>`).join("");
+
+  const weeklyHtml = (a.weeklyPlan || [])
+    .map((d) => {
+      const isToday = d.dayIndex === todayIdx;
+      return `
+        <div style="padding:9px 11px; border-radius:9px; background:${isToday ? "rgba(16,185,129,0.14)" : "rgba(30,41,59,0.55)"}; border:1px solid ${isToday ? "rgba(16,185,129,0.5)" : "rgba(255,255,255,0.07)"};">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
+            <strong style="color:${isToday ? "#6ee7b7" : "#e2e8f0"}; font-size:12px;">${esc(d.dayName)}${isToday ? " ⭐ (วันนี้)" : ""}</strong>
+            <span style="font-size:10.5px; color:#94a3b8;">⏰ ${esc(d.bestTime)} • ${esc(d.pillar)}</span>
+          </div>
+          <div style="color:#f8fafc; font-weight:600; font-size:12px; margin-bottom:3px;">${esc(d.title)}</div>
+          <div style="color:#94a3b8; font-size:11.5px;">🎬 รูปแบบ: ${esc(d.format)} | 🎯 CTA: ${esc(d.cta)}</div>
+        </div>
+      `;
+    })
+    .join("");
 
   box.innerHTML = `
-    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
-      <strong style="color:#a5b4fc; font-size:13.5px;">🔍 ผลวิเคราะห์เพจจริงเชิงลึก: ${esc(a.pageName)}</strong>
-      <span style="font-size:11px; padding:2px 8px; border-radius:99px; background:rgba(16,185,129,0.18); color:#6ee7b7;">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+      <div>
+        <strong style="color:#a5b4fc; font-size:14.5px;">🔍 วิเคราะห์ตลาด คู่แข่ง แผน 7 วัน & รายงานผล: ${esc(a.pageName)}</strong>
+        <div style="font-size:11.5px; color:#94a3b8; margin-top:2px;">${esc(a.nicheLabel || "")}</div>
+      </div>
+      <span style="font-size:11.5px; padding:3px 10px; border-radius:99px; background:rgba(16,185,129,0.18); color:#6ee7b7; font-weight:600;">
         ${esc(a.stageLabel)} • ${esc(a.postActivitySummary)}
       </span>
     </div>
-    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:12px;">
+
+    <!-- Performance Report Bar -->
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:8px; margin-bottom:12px;">
+      <div style="background:rgba(30,41,59,0.7); padding:9px 12px; border-radius:9px; border:1px solid rgba(255,255,255,0.07);">
+        <div style="font-size:11px; color:#94a3b8;">ผู้ติดตามล่าสุด</div>
+        <strong style="font-size:15px; color:#f8fafc;">${perf.followers !== null && perf.followers !== undefined ? perf.followers.toLocaleString() + " คน" : "รอเชื่อม FB Token"}</strong>
+      </div>
+      <div style="background:rgba(30,41,59,0.7); padding:9px 12px; border-radius:9px; border:1px solid rgba(255,255,255,0.07);">
+        <div style="font-size:11px; color:#94a3b8;">แคมเปญที่รันแล้ว</div>
+        <strong style="font-size:15px; color:#93c5fd;">${perf.totalCampaignsRun || 0} แคมเปญ</strong>
+      </div>
+      <div style="background:rgba(30,41,59,0.7); padding:9px 12px; border-radius:9px; border:1px solid rgba(255,255,255,0.07);">
+        <div style="font-size:11px; color:#94a3b8;">โพสต์จริง (FB / LINE)</div>
+        <strong style="font-size:15px; color:#6ee7b7;">FB ${perf.fbRealPostsCount || 0} / LINE ${perf.lineRealPostsCount || 0}</strong>
+      </div>
+      <div style="background:rgba(30,41,59,0.7); padding:9px 12px; border-radius:9px; border:1px solid rgba(255,255,255,0.07);">
+        <div style="font-size:11px; color:#94a3b8;">สถานะเชื่อมต่อ FB</div>
+        <strong style="font-size:13px; color:${perf.hasLiveFbToken ? "#6ee7b7" : "#fbbf24"};">${perf.hasLiveFbToken ? "🟢 เชื่อมสดแล้ว" : "🟡 รอ Token เพจนี้"}</strong>
+      </div>
+    </div>
+
+    <!-- Market & Competitor Battle Plan -->
+    ${a.marketOverview ? `
+    <div style="background:rgba(99,102,241,0.09); border:1px solid rgba(129,140,248,0.28); border-radius:10px; padding:12px 14px; margin-bottom:12px;">
+      <div style="font-weight:700; color:#c7d2fe; margin-bottom:6px; font-size:13px;">⚔️ วิเคราะห์ตลาด คู่แข่ง และวิธีเอาชนะคู่แข่ง</div>
+      <p style="margin:0 0 8px; color:#e2e8f0;"><strong>ภาพรวมตลาด:</strong> ${esc(a.marketOverview)}</p>
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(250px, 1fr)); gap:10px;">
+        <div>
+          <div style="font-weight:600; color:#fca5a5; margin-bottom:4px;">จุดอ่อนคู่แข่งในตลาด:</div>
+          <ul style="margin:0; padding-left:0; list-style:none;">${competitorsHtml}</ul>
+        </div>
+        <div>
+          <div style="font-weight:600; color:#6ee7b7; margin-bottom:4px;">กลยุทธ์เอาชนะคู่แข่ง (Battle Plan):</div>
+          <ul style="margin:0; padding-left:0; list-style:none;">${howToWinHtml}</ul>
+        </div>
+      </div>
+    </div>` : ""}
+
+    <!-- 7-Day Pro Content Calendar -->
+    ${weeklyHtml ? `
+    <div style="margin-bottom:12px;">
+      <div style="font-weight:700; color:#6ee7b7; margin-bottom:8px; font-size:13px;">📅 แผนลงคอนเทนต์ระดับเทพ รายวัน (จันทร์–อาทิตย์)</div>
+      <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:8px;">
+        ${weeklyHtml}
+      </div>
+    </div>` : ""}
+
+    <!-- Strengths, Gaps & KPI Target -->
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:12px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.08);">
       <div>
-        <div style="font-weight:600; color:#86efac; margin-bottom:4px;">จุดแข็งที่ดึงจากหน้าเพจจริง:</div>
-        <ul style="margin:0; padding-left:16px; list-style:none;">${strengthsHtml}</ul>
+        <div style="font-weight:600; color:#86efac; margin-bottom:4px;">จุดแข็งของเพจนี้:</div>
+        <ul style="margin:0; padding-left:0; list-style:none;">${strengthsHtml}</ul>
       </div>
       <div>
         <div style="font-weight:600; color:#fcd34d; margin-bottom:4px;">จุดที่ตรวจพบ / ควรปรับปรุง:</div>
-        <ul style="margin:0; padding-left:16px; list-style:none;">${gapsHtml || "<li>✅ ไม่พบปัญหาเร่งด่วน</li>"}</ul>
+        <ul style="margin:0; padding-left:0; list-style:none;">${gapsHtml || "<li>✅ พร้อมลุยเต็มที่</li>"}</ul>
       </div>
     </div>
-    ${recentHtml ? `<div style="margin-top:8px;"><span style="font-weight:600; color:#cbd5e1;">โพสต์เก่าล่าสุด (ใช้เทียบไม่ให้ซ้ำ):</span><ul style="margin:4px 0 0; padding-left:16px; list-style:none;">${recentHtml}</ul></div>` : ""}
-    <div style="margin-top:8px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.08); color:#c7d2fe;">
-      🎯 <strong>กลยุทธ์ที่ AI เลือกใช้:</strong> ${esc(a.stageStrategy)}
-    </div>
+    ${perf.weeklyTarget ? `<div style="margin-top:10px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.08); color:#c7d2fe;">📈 <strong>รายงานผล & เป้าหมายสัปดาห์นี้:</strong> ${esc(perf.weeklyTarget)}</div>` : ""}
   `;
 }
 
@@ -3206,9 +3274,9 @@ async function handleDeepAnalyzeCurrentPage(sendToLine = true) {
   const btn = document.getElementById("btnDeepAnalyzePage");
   if (btn) {
     btn.disabled = true;
-    btn.innerHTML = "<span>⏳ กำลังสแกนวิเคราะห์เพจจริง...</span>";
+    btn.innerHTML = "<span>⏳ กำลังวิเคราะห์ตลาด+คู่แข่ง & แผน 7 วัน...</span>";
   }
-  showToast("🔍 กำลังดึงข้อมูลจริงจาก Facebook วิเคราะห์ผู้ติดตาม โพสต์เก่า จุดแข็ง-จุดอ่อน...");
+  showToast("🔍 กำลังวิเคราะห์เพจ ตลาด คู่แข่ง วางแผน 7 วัน และสรุปรายงานผล...");
   try {
     const res = await fetch("/api/brands/deep-analyze", {
       method: "POST",
@@ -3224,13 +3292,13 @@ async function handleDeepAnalyzeCurrentPage(sendToLine = true) {
       appState.brandProfiles = data.brandProfiles;
     }
     renderDeepPageAnalysisCard();
-    showToast("✅ วิเคราะห์เพจเชิงลึกเสร็จสิ้น และส่งรายงานเข้า LINE OA แล้ว!");
+    showToast("✅ วิเคราะห์ตลาด+คู่แข่ง วางแผน 7 วัน และส่งรายงานผลเข้า LINE OA เรียบร้อยแล้ว!");
   } catch (err) {
     showToast("❌ วิเคราะห์เพจไม่สำเร็จ: " + err.message);
   } finally {
     if (btn) {
       btn.disabled = false;
-      btn.innerHTML = "<span>🔍 วิเคราะห์เพจนี้ก่อน</span>";
+      btn.innerHTML = "<span>🔍 วิเคราะห์ตลาด+คู่แข่ง & แผน 7 วัน</span>";
     }
   }
 }

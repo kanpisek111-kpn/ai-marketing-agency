@@ -92,6 +92,29 @@ const DEFAULT_BRAND_PROFILES = [
     fbUrl: "https://www.facebook.com/895532130501923",
     fbPageId: "895532130501923",
     fbPageAccessToken: ""
+  },
+  {
+    "id": "brand_fb_61594349655124",
+    "brandName": "บ้านรักน้องหมา",
+    "icon": "🐶",
+    "color": "#f97316",
+    "productDefault": "เตียงน้องหมาพร้อมชุดเบาะนุ่มและหมอนเข้าชุด — บ้านรักน้องหมา",
+    "goalDefault": "สร้างผู้ติดตามใหม่ 300 คน และดึงคนทักแชทสั่งซื้อเตียงน้องหมา 30 ชุดต่อเดือน",
+    "targetAudienceDefault": "พ่อแม่น้องหมา สายทาสหมา เจ้าของสุนัขพันธุ์เล็ก-กลางในบ้านและคอนโด",
+    "budgetDefault": "1000",
+    "commandDefault": "เตียงน้องหมาพร้อมเบาะนุ่มๆ และหมอนเข้าชุด ดีไซน์น่ารักมินิมอล นอนสบาย รองรับตัวน้องได้ดี ให้ทุกการพักผ่อนเต็มไปด้วยความสุข",
+    "fbUrl": "https://www.facebook.com/profile.php?id=61594349655124",
+    "tiktokUrl": "",
+    "igUrl": "",
+    "lineUrl": "https://manager.line.biz/account/@742srmne",
+    "websiteUrl": "",
+    "shopUrl": "",
+    "contactPhone": "",
+    "brandTone": "อบอุ่น น่ารัก รักสัตว์ เป็นกันเอง",
+    "fbPageId": "61594349655124",
+    "fbPageAccessToken": "",
+    "igAccountId": "",
+    "automationWebhookUrl": ""
   }
 ];
 

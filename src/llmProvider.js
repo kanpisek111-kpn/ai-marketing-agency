@@ -157,11 +157,14 @@ async function generateSimulatedResponse({ agent, brief }) {
     .join("\n> ");
 
   switch (agent.id) {
-    case "cmo_orchestrator":
+    case "cmo_orchestrator": {
+      const analysisSection = brief.pageAnalysis?.summaryMarkdown
+        ? `\n${brief.pageAnalysis.summaryMarkdown}\n\n---\n`
+        : "";
       return `### 👑 Master Campaign Brief โดย ${agent.name}
 **แคมเปญ:** ปั้นยอดขายและสร้างแบรนด์ **${brand}** แบบครบวงจร
 **คำสั่งหลักจากผู้บริหาร:** "${details || goal}"
-
+${analysisSection}
 ---
 
 #### 🌐 ช่องทางเพจเป้าหมายที่ทีม AI เข้าไปรับผิดชอบดูแล (Connected Target Channels)
@@ -186,12 +189,17 @@ ${channelSummaryBlock}
 4. ✍️ **Chloe (Copywriter):** เขียนโพสต์พร้อมแนบลิงก์เพจจริงทุกช่องทาง + สคริปต์คลิป TikTok พร้อมถ่าย
 5. 🎨 **Leo (Creative Director):** คิดคอนเซปต์ภาพโฆษณาประจำเพจและเขียน Prompt เจนรูป/วิดีโอ
 6. 📲 **Namo (Scheduler & LINE Reporter):** จัดตารางโพสต์ลงเพจ FB / IG / TikTok อัตโนมัติ และส่งรายงานสรุปเข้า LINE`;
+    }
 
-    case "market_researcher":
+    case "market_researcher": {
+      const pa = brief.pageAnalysis;
+      const realAuditBlock = pa
+        ? `\n#### 📊 ผลวิเคราะห์เพจจริงจาก Facebook (${pa.source === "facebook_graph_api" ? "Live Graph API" : "ข้อมูลหน้าเพจจริง"})\n* **ระดับเพจ:** ${pa.stageLabel}${pa.category ? ` | หมวดหมู่: ${pa.category}` : ""}\n* **ความเคลื่อนไหวล่าสุด:** ${pa.postActivitySummary}\n* **จุดแข็งจริงของเพจ:** ${(pa.strengths || []).join(" / ")}\n* **จุดที่ตรวจพบควรปรับปรุง:** ${(pa.gaps || []).join(" / ") || "พร้อมเดินเครื่องต่อเนื่อง"}\n* **กลยุทธ์ที่ปรับให้เหมาะกับเพจนี้โดยเฉพาะ:** ${pa.stageStrategy}\n`
+        : "";
       return `### 🔍 รายงานวิเคราะห์ตลาดและเพจเป้าหมาย โดย ${agent.name}
 **สำหรับแบรนด์:** ${brand}
 **ช่องทางที่ตรวจสอบ:** FB (${fbLink}) | TikTok (${ttLink}) | IG (${igLink})
-
+${realAuditBlock}
 ---
 
 #### 1. 👥 วิเคราะห์กลุ่มเป้าหมายประจำเพจ (Buyer Personas)
@@ -211,6 +219,7 @@ ${channelSummaryBlock}
 1. **Angle #1 (TikTok Viral Hook):** *"ทำไมคนถึงแห่เปลี่ยนมาใช้ ${brand} กันเต็มฟีด TikTok!"*
 2. **Angle #2 (Facebook Trust Post):** *"สรุปครบจบในโพสต์เดียว: 3 เหตุผลที่ลูกค้าเพจ ${fbLink} ซื้อซ้ำมากที่สุด"*
 3. **Angle #3 (LINE VIP Exclusive):** *"โปรลับเฉพาะคนที่แอด LINE ${lineLink} วันนี้เท่านั้น!"*`;
+    }
 
     case "seo_specialist":
       return `### 📈 กลยุทธ์ SEO, Keywords & การตั้งค่าโปรไฟล์เพจ โดย ${agent.name}
@@ -383,6 +392,11 @@ async function runAgentLLM({ agent, settings, brief, previousOutputs, customInst
   if (ch.shopUrl) contextParts.push(`- ลิงก์ร้าน Shopee/Lazada: ${ch.shopUrl}`);
   if (ch.contactPhone) contextParts.push(`- เบอร์ติดต่อ: ${ch.contactPhone}`);
   contextParts.push(`(สำคัญมาก: ให้ระบุลิงก์เพจเหล่านี้ลงในแผนงาน และใส่ไว้ท้ายแคปชันขายของเพื่อให้ลูกค้าคลิกได้จริง)`);
+
+  if (brief.pageAnalysis?.summaryMarkdown) {
+    contextParts.push(`\n=== ผลวิเคราะห์เพจจริงเชิงลึก (Live Page Audit — ต้องยึดข้อมูลจริงนี้ในการวางแผนและเขียนโพสต์) ===`);
+    contextParts.push(brief.pageAnalysis.summaryMarkdown);
+  }
 
   if (previousOutputs && previousOutputs.length > 0) {
     contextParts.push(`\n=== ผลงานจากแผนกก่อนหน้าที่ส่งต่อมาให้คุณ ===`);

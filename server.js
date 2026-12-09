@@ -24,6 +24,10 @@ const {
   buildAgentConnectedToolsOutput
 } = require("./src/agentIntegrations");
 const {
+  analyzeBrandPageDeeply,
+  formatDeepPageAnalysisLineMessage
+} = require("./src/pageAnalyzer");
+const {
   inspectChannelLinks,
   executeSocialPublish,
   extractFacebookPageIdFromUrl,
@@ -306,7 +310,53 @@ async function executeCampaignPipeline(campaignId) {
   saveDB(db);
   broadcastEvent("campaign_updated", { campaign });
 
-  // ปิดแจ้งเตือนตอนเริ่ม 0% (แจ้งเฉพาะการ์ดรอยืนยันงาน และผลสรุปตอนโพสต์เสร็จ)
+  // STEP 0: วิเคราะห์เพจ Facebook จริงเชิงลึก (Deep Page Audit) ก่อนให้ทีม AI ทั้ง 7 แผนกเริ่มทำงาน
+  const targetBrandForAudit =
+    db.brandProfiles.find((b) => b.id === (campaign.brandId || db.settings.activeBrandId)) ||
+    db.brandProfiles[0] ||
+    {};
+
+  try {
+    campaign.logs.push({
+      time: new Date().toLocaleTimeString("th-TH"),
+      agentName: "Page Intelligence Auditor",
+      avatar: "🔍",
+      message: `[ขั้นตอน 0/7] กำลังดึงข้อมูลจริงจากหน้าเพจ "${targetBrandForAudit.brandName || campaign.projectName}" เพื่อวิเคราะห์ผู้ติดตาม โพสต์เก่า จุดแข็ง และจุดอ่อนก่อนวางแผน...`
+    });
+    saveDB(db);
+    broadcastEvent("campaign_updated", { campaign });
+
+    const pageAnalysis = await analyzeBrandPageDeeply(targetBrandForAudit);
+    campaign.pageAnalysis = pageAnalysis;
+    campaign.brief.pageAnalysis = pageAnalysis;
+    targetBrandForAudit.lastPageAnalysis = pageAnalysis;
+
+    if (pageAnalysis.realPhone) {
+      if (!campaign.brief.channels) campaign.brief.channels = {};
+      campaign.brief.channels.contactPhone = pageAnalysis.realPhone;
+    }
+
+    if (campaign.isAutopilot) {
+      const smarterBrief = generateAutonomousBriefForBrand(targetBrandForAudit, pageAnalysis);
+      campaign.brief = {
+        ...campaign.brief,
+        ...smarterBrief,
+        channels: campaign.brief.channels,
+        pageAnalysis
+      };
+    }
+
+    campaign.logs.push({
+      time: new Date().toLocaleTimeString("th-TH"),
+      agentName: "Page Intelligence Auditor",
+      avatar: "✅",
+      message: `วิเคราะห์เพจเสร็จสิ้น: ${pageAnalysis.stageLabel} | ${pageAnalysis.postActivitySummary} | พบจุดแข็ง ${pageAnalysis.strengths.length} ข้อ, จุดควรปรับปรุง ${pageAnalysis.gaps.length} ข้อ → ส่งต่อให้ Aria (CMO) วางกลยุทธ์ตรงจุด!`
+    });
+    saveDB(db);
+    broadcastEvent("campaign_updated", { campaign });
+  } catch (auditErr) {
+    console.warn("Pre-flight page analysis warning:", auditErr.message);
+  }
 
   const previousOutputs = [];
   const totalSteps = campaign.steps.length;
@@ -846,6 +896,46 @@ const server = http.createServer(async (req, res) => {
       const body = await parseBody(req);
       const info = await inspectChannelLinks(body.profile || {});
       return sendJSON(res, 200, { ok: true, info });
+    }
+
+    // 2.12 วิเคราะห์เพจ Facebook เชิงลึกจากข้อมูลจริง (เดี่ยว หรือทุกเพจ) + ส่งรายงานเข้า LINE ได้ทันที
+    if (pathname === "/api/brands/deep-analyze" && req.method === "POST") {
+      const body = await parseBody(req);
+      const runAll = Boolean(body.all);
+      const sendToLine = Boolean(body.sendToLine);
+      const targets = runAll
+        ? db.brandProfiles || []
+        : [
+            db.brandProfiles.find((b) => b.id === (body.brandId || db.settings.activeBrandId)) ||
+              db.brandProfiles[0]
+          ].filter(Boolean);
+
+      const analyses = [];
+      for (const brand of targets) {
+        const analysis = await analyzeBrandPageDeeply(brand);
+        brand.lastPageAnalysis = analysis;
+        if (analysis.realPhone && !brand.contactPhone) {
+          brand.contactPhone = analysis.realPhone;
+        }
+        analyses.push({ brandId: brand.id, brandName: brand.brandName, analysis });
+
+        if (sendToLine && db.settings.line?.enabled) {
+          const msg = formatDeepPageAnalysisLineMessage(analysis);
+          await pushLineNotificationAndLog({
+            campaign: null,
+            titleSuffix: `🔍 วิเคราะห์เพจเชิงลึก: ${brand.brandName}`,
+            messageText: msg
+          });
+        }
+      }
+
+      saveDB(db);
+      return sendJSON(res, 200, {
+        ok: true,
+        analysis: analyses[0]?.analysis || null,
+        analyses,
+        brandProfiles: db.brandProfiles
+      });
     }
 
     // 2.15 ตรวจสอบและดึง Facebook Page ID อัตโนมัติจาก Access Token
@@ -1890,11 +1980,45 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+async function hydrateFacebookTokensFromEnv() {
+  const masterToken = (process.env.FB_MASTER_TOKEN || "").trim();
+  if (!masterToken) return;
+  try {
+    const res = await fetch(
+      `https://graph.facebook.com/v19.0/me/accounts?fields=id,name,access_token,link&limit=100&access_token=${encodeURIComponent(masterToken)}`
+    );
+    const data = await res.json();
+    if (!data?.data || !Array.isArray(data.data)) {
+      console.warn("[FB_MASTER_TOKEN] Could not load pages:", data?.error?.message || "unknown");
+      return;
+    }
+    let updated = 0;
+    for (const page of data.data) {
+      const existing = (db.brandProfiles || []).find(
+        (b) => String(b.fbPageId) === String(page.id) || b.brandName === page.name
+      );
+      if (existing) {
+        existing.fbPageId = page.id;
+        existing.fbPageAccessToken = page.access_token || masterToken;
+        if (page.link) existing.fbUrl = page.link;
+        updated++;
+      }
+    }
+    if (updated > 0) {
+      saveDB(db);
+      console.log(`🔑 [FB_MASTER_TOKEN] Hydrated Never-Expiring Page Tokens for ${updated} pages.`);
+    }
+  } catch (err) {
+    console.warn("[FB_MASTER_TOKEN] Hydration error:", err.message);
+  }
+}
+
 server.listen(PORT, () => {
   console.log(`\n============================================================`);
   console.log(`🚀 AI Marketing Agency Command Dashboard is running!`);
   console.log(`👉 Open in browser: http://localhost:${PORT}`);
   console.log(`============================================================\n`);
+  hydrateFacebookTokensFromEnv();
 });
 
 // ==========================================

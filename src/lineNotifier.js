@@ -1,6 +1,7 @@
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const { formatDeepPageAnalysisLineMessage } = require("./pageAnalyzer");
 function getLocalNetworkIp() {
   const nets = os.networkInterfaces();
   for (const name of Object.keys(nets)) {
@@ -279,6 +280,8 @@ async function sendLineApprovalCard({
       heroImageUrl = "https://images.unsplash.com/photo-1585338107529-13afc5f02586?auto=format&fit=crop&w=1200&q=90";
     } else if (brandLower.includes("กระเป๋า") || brandLower.includes("bag")) {
       heroImageUrl = "https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&w=1200&q=90";
+    } else if (brandLower.includes("น้องหมา") || brandLower.includes("หมา") || brandLower.includes("dog") || brandLower.includes("pet")) {
+      heroImageUrl = "https://images.unsplash.com/photo-1583511655857-d19b40a7a54e?auto=format&fit=crop&w=1200&q=90";
     } else {
       heroImageUrl = `${publicTunnelUrl}/images/builtin/builtin_thai_tv_wall.jpg`;
     }
@@ -447,10 +450,22 @@ async function sendLineApprovalCard({
     ].join("\n").slice(0, 4900)
   };
 
+  const messagesToSend = [];
+  if (campaign?.pageAnalysis) {
+    const analysisText = formatDeepPageAnalysisLineMessage(
+      campaign.pageAnalysis,
+      campaign?.brief?.autonomousAngle || campaign?.brief?.productName || ""
+    );
+    if (analysisText) {
+      messagesToSend.push({ type: "text", text: analysisText.slice(0, 4900) });
+    }
+  }
+  messagesToSend.push(flexBubble, fullCaptionTextMsg);
+
   return sendLineReport({
     lineConfig,
     messageText: fullCaptionTextMsg.text,
-    flexMessages: [flexBubble, fullCaptionTextMsg]
+    flexMessages: messagesToSend
   });
 }
 

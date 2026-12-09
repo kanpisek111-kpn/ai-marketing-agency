@@ -135,13 +135,19 @@ const CLEAN_UNWATERMARKED_PHOTOS = {
     "https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&w=1200&q=90",
     "https://images.unsplash.com/photo-1548036328-c9fa89d128fa?auto=format&fit=crop&w=1200&q=90",
     "https://images.unsplash.com/photo-1590874103328-eac38a683ce7?auto=format&fit=crop&w=1200&q=90"
+  ],
+  pet: [
+    "https://images.unsplash.com/photo-1583511655857-d19b40a7a54e?auto=format&fit=crop&w=1200&q=90",
+    "https://images.unsplash.com/photo-1548199973-03cce0bbc87b?auto=format&fit=crop&w=1200&q=90",
+    "https://images.unsplash.com/photo-1518717758536-85ae29035b6d?auto=format&fit=crop&w=1200&q=90",
+    "https://images.unsplash.com/photo-1587300003388-59208cc962cb?auto=format&fit=crop&w=1200&q=90"
   ]
 };
 
-// คลังไอเดียแคมเปญอัตโนมัติ (AI Autopilot) แยกตามประเภทธุรกิจ เพื่อให้ AI คิดงานเองได้ทันทีโดยไม่ต้องพิมพ์สั่ง
-function generateAutonomousBriefForBrand(brandProfile = {}) {
+// คลังไอเดียแคมเปญอัตโนมัติ (AI Autopilot) แยกตามประเภทธุรกิจ + อ้างอิงผลวิเคราะห์เพจจริง
+function generateAutonomousBriefForBrand(brandProfile = {}, pageAnalysis = null) {
   const name = brandProfile.brandName || "KPN บิ้วอิน เชียงใหม่";
-  const lower = name.toLowerCase();
+  const lower = (name + " " + (brandProfile.productDefault || "") + " " + (pageAnalysis?.aboutText || "")).toLowerCase();
 
   let angles = [];
   if (lower.includes("บิ้วอิน") || lower.includes("ตกแต่ง")) {
@@ -192,10 +198,31 @@ function generateAutonomousBriefForBrand(brandProfile = {}) {
   } else if (lower.includes("bag") || lower.includes("กระเป๋า")) {
     angles = [
       {
-        theme: "คอลเลกชันกระเป๋าดีไซน์หรู แมตช์ได้ทุกลุค สวยแพงในราคาจับต้องได้",
+        theme: "คอลเลกชันกระเป๋าแฟชั่นเริ่มต้น 180 บาท แมตช์ได้ทุกลุค สวยแพงในราคาจับต้องได้",
         goal: "ปั้นยอดสั่งซื้อกระเป๋าผ่านแชทเพจและ LINE 50 ใบ",
         audience: "ผู้หญิงวัยทำงาน นักศึกษา และสายแฟชั่น อายุ 20-45 ปี ที่ชอบกระเป๋าทรงสวยใช้งานทนทาน",
-        commandText: "เน้นดีไซน์สวย หนังเกรดพรีเมียม จุของได้เยอะ มีโปรส่งฟรีและเก็บเงินปลายทาง ทักแชทดูสีจริงได้ทันที"
+        commandText: "เน้นดีไซน์สวย หนังเกรดพรีเมียม ราคาเริ่มต้นแค่ 180 บาท จุของได้เยอะ มีโปรส่งฟรีและเก็บเงินปลายทาง ทักแชทดูสีจริงได้ทันที"
+      }
+    ];
+  } else if (lower.includes("น้องหมา") || lower.includes("หมา") || lower.includes("สัตว์เลี้ยง") || lower.includes("pet") || lower.includes("dog")) {
+    angles = [
+      {
+        theme: "เตียงน้องหมาพร้อมเบาะนุ่มๆ & หมอนเข้าชุด — มุมพักผ่อนสุดอบอุ่นที่เจ้าตัวเล็กหลงรัก",
+        goal: "ปั้นยอดทักแชทสั่งซื้อเตียงน้องหมาและสร้างผู้ติดตามใหม่ 300 คนในเดือนนี้",
+        audience: "พ่อแม่น้องหมา สายทาสหมา คนเลี้ยงสุนัขพันธุ์เล็ก-กลางในบ้านและคอนโด อายุ 22-50 ปี ที่รักและดูแลน้องหมาเหมือนลูก",
+        commandText: "ชูจุดขายเตียงน้องหมา บ้านรักน้องหมา: ดีไซน์น่ารักมินิมอล แต่งบ้านสวย เบาะนุ่มรองรับสรีระน้องหมาได้ดี หลับสบาย ถอดซักทำความสะอาดง่าย มาพร้อมชุดเบาะและหมอนเข้าชุด ทักแชทเลือกสีและขนาดที่เหมาะกับน้องหมาได้เลย!"
+      },
+      {
+        theme: "3 เหตุผลที่น้องหมาควรมีเตียงนุ่มๆ เป็นของตัวเอง (ช่วยลดอาการปวดข้อ + หลับสนิทขึ้น!)",
+        goal: "สร้างยอดแชร์ในกลุ่มคนรักสุนัขและดึงลูกค้าทักแชทสอบถามขนาดเตียงน้องหมา 25 ราย",
+        audience: "เจ้าของสุนัขที่ให้น้องนอนพื้นกระเบื้องหรือโซฟา และอยากหาที่นอนนุ่มๆ ดีไซน์น่ารักให้เจ้าตัวเล็ก",
+        commandText: "คอนเทนต์ให้ความรู้คู่การขาย: พื้นแข็งทำให้ข้อต่อน้องหมาล้าและเป็นแผลกดทับได้ แนะนำเตียงน้องหมาพร้อมชุดเบาะนุ่มจาก บ้านรักน้องหมา นอนสบาย รองรับตัวน้องได้ดี พร้อมหมอนหนุนสุดน่ารัก"
+      },
+      {
+        theme: "เปลี่ยนมุมห้องให้ละมุนขึ้น 10 เท่า! ด้วยเตียงน้องหมาดีไซน์มินิมอลจาก บ้านรักน้องหมา",
+        goal: "ปิดการขายเตียงน้องหมาชุดเบาะ+หมอน 20 ชุด พร้อมรีวิวจากบ้านลูกค้า",
+        audience: "เจ้าของบ้านและคอนโดสายแต่งบ้านที่เลี้ยงน้องหมา และอยากได้เฟอร์นิเจอร์สัตว์เลี้ยงที่เข้ากับบ้าน",
+        commandText: "เน้นความน่ารักตรงปก ถ่ายรูปคู่น้องหมาขึ้นกล้องมาก แข็งแรงปลอดภัยต่อสัตว์เลี้ยง เบาะนุ่มไม่ยุบง่าย ทักแชทรับโปรเปิดตัวเพจใหม่วันนี้!"
       }
     ];
   } else {
@@ -209,14 +236,23 @@ function generateAutonomousBriefForBrand(brandProfile = {}) {
     ];
   }
 
-  const chosen = angles[Math.floor(Math.random() * angles.length)];
+  // เลือกมุมที่ไม่ซ้ำกับโพสต์ล่าสุดของเพจ (ถ้ามีข้อมูลวิเคราะห์เพจจริง)
+  const recentTextBlob = (pageAnalysis?.recentTopics || []).join(" ").toLowerCase();
+  const nonDuplicateAngles = angles.filter((a) => !recentTextBlob.includes(a.theme.slice(0, 18).toLowerCase()));
+  const candidateAngles = nonDuplicateAngles.length > 0 ? nonDuplicateAngles : angles;
+  const chosen = candidateAngles[Math.floor(Math.random() * candidateAngles.length)];
+
+  const extraRealPageContext = pageAnalysis?.aboutText
+    ? ` | ข้อมูลจริงหน้าเพจ: ${pageAnalysis.aboutText.replace(/\s+/g, " ").slice(0, 140)}`
+    : "";
+
   return {
     productName: `${name} — ${chosen.theme}`,
     goal: chosen.goal,
     targetAudience: chosen.audience,
     budget: brandProfile.budgetDefault || "15,000 บาท/เดือน",
     platforms: ["Facebook", "Instagram", "TikTok", "LINE OA"],
-    commandText: chosen.commandText,
+    commandText: `${chosen.commandText}${extraRealPageContext}`,
     autonomousAngle: chosen.theme
   };
 }
@@ -268,6 +304,15 @@ function generateCampaignVisualAssets(campaign = {}, brandProfile = {}) {
     badgeText = "👜 Ave'Bag Shop • New Collection";
     ctaText = "🛒 ทักแชทสั่งซื้อ / ส่งฟรีทั่วไทย";
     primaryColor = "#ec4899";
+  } else if (lower.includes("น้องหมา") || lower.includes("หมา") || lower.includes("สัตว์เลี้ยง") || lower.includes("pet") || lower.includes("dog")) {
+    category = "pet";
+    googleFlowImagePrompt =
+      "Adorable fluffy small dog relaxing happily on a cozy luxury minimalist wooden pet bed with plush cream cushions and matching mini pillows in a sunlit warm modern Thai home living room, soft natural morning light, heartwarming lifestyle pet photography, 8k resolution, no text, no watermark";
+    googleFlowVideoPrompt =
+      "Heartwarming cinematic slow-motion video of a cute happy puppy curling up on a cozy minimalist plush dog bed with soft beige pillows in a warm sunlit room, gentle bokeh, 4k commercial pet lifestyle video, no watermark";
+    badgeText = "🐶 บ้านรักน้องหมา • เตียงน้องหมาพร้อมชุดเบาะนุ่ม";
+    ctaText = "🐾 ทักแชทเลือกสี & ขนาดให้น้องหมา";
+    primaryColor = "#f97316";
   }
 
   let pool = CLEAN_UNWATERMARKED_PHOTOS[category] || CLEAN_UNWATERMARKED_PHOTOS.builtin;

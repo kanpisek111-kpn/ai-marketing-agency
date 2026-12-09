@@ -224,6 +224,7 @@ function renderAll() {
   safeRun("renderProjectSwitcherBar", renderProjectSwitcherBar);
   safeRun("renderHeaderBadges", renderHeaderBadges);
   safeRun("renderEasyAutoControls", renderEasyAutoControls);
+  safeRun("renderDeepPageAnalysisCard", renderDeepPageAnalysisCard);
   safeRun("renderSidebarHistory", renderSidebarHistory);
   safeRun("renderCampaignViews", renderCampaignViews);
   safeRun("renderBrandChannelsAndPublishLogs", renderBrandChannelsAndPublishLogs);
@@ -3069,6 +3070,85 @@ async function handleRunEasyAutoNow() {
     if (btn) {
       btn.disabled = false;
       btn.innerHTML = "<span>⚡ สั่งรันออโต้ตอนนี้ทันที</span>";
+    }
+  }
+}
+
+function renderDeepPageAnalysisCard() {
+  const box = document.getElementById("deepPageAnalysisCard");
+  if (!box) return;
+  const activeBrand = getActiveBrandProfile();
+  const currentCamp = getCurrentCampaign();
+  const a = activeBrand?.lastPageAnalysis || currentCamp?.pageAnalysis || null;
+  if (!a) {
+    box.classList.add("hidden");
+    return;
+  }
+
+  box.classList.remove("hidden");
+  const esc = (s) =>
+    String(s || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+
+  const strengthsHtml = (a.strengths || []).map((s) => `<li>✅ ${esc(s)}</li>`).join("");
+  const gapsHtml = (a.gaps || []).map((g) => `<li style="color:#fcd34d;">⚠️ ${esc(g)}</li>`).join("");
+  const recentHtml = (a.recentTopics || []).slice(0, 3).map((t) => `<li style="color:#94a3b8;">📜 ${esc(t)}</li>`).join("");
+
+  box.innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+      <strong style="color:#a5b4fc; font-size:13.5px;">🔍 ผลวิเคราะห์เพจจริงเชิงลึก: ${esc(a.pageName)}</strong>
+      <span style="font-size:11px; padding:2px 8px; border-radius:99px; background:rgba(16,185,129,0.18); color:#6ee7b7;">
+        ${esc(a.stageLabel)} • ${esc(a.postActivitySummary)}
+      </span>
+    </div>
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:12px;">
+      <div>
+        <div style="font-weight:600; color:#86efac; margin-bottom:4px;">จุดแข็งที่ดึงจากหน้าเพจจริง:</div>
+        <ul style="margin:0; padding-left:16px; list-style:none;">${strengthsHtml}</ul>
+      </div>
+      <div>
+        <div style="font-weight:600; color:#fcd34d; margin-bottom:4px;">จุดที่ตรวจพบ / ควรปรับปรุง:</div>
+        <ul style="margin:0; padding-left:16px; list-style:none;">${gapsHtml || "<li>✅ ไม่พบปัญหาเร่งด่วน</li>"}</ul>
+      </div>
+    </div>
+    ${recentHtml ? `<div style="margin-top:8px;"><span style="font-weight:600; color:#cbd5e1;">โพสต์เก่าล่าสุด (ใช้เทียบไม่ให้ซ้ำ):</span><ul style="margin:4px 0 0; padding-left:16px; list-style:none;">${recentHtml}</ul></div>` : ""}
+    <div style="margin-top:8px; padding-top:8px; border-top:1px solid rgba(255,255,255,0.08); color:#c7d2fe;">
+      🎯 <strong>กลยุทธ์ที่ AI เลือกใช้:</strong> ${esc(a.stageStrategy)}
+    </div>
+  `;
+}
+
+async function handleDeepAnalyzeCurrentPage(sendToLine = true) {
+  const btn = document.getElementById("btnDeepAnalyzePage");
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = "<span>⏳ กำลังสแกนวิเคราะห์เพจจริง...</span>";
+  }
+  showToast("🔍 กำลังดึงข้อมูลจริงจาก Facebook วิเคราะห์ผู้ติดตาม โพสต์เก่า จุดแข็ง-จุดอ่อน...");
+  try {
+    const res = await fetch("/api/brands/deep-analyze", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        brandId: appState.settings.activeBrandId,
+        sendToLine
+      })
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) throw new Error(data.error || "วิเคราะห์เพจไม่สำเร็จ");
+    if (data.brandProfiles) {
+      appState.brandProfiles = data.brandProfiles;
+    }
+    renderDeepPageAnalysisCard();
+    showToast("✅ วิเคราะห์เพจเชิงลึกเสร็จสิ้น และส่งรายงานเข้า LINE OA แล้ว!");
+  } catch (err) {
+    showToast("❌ วิเคราะห์เพจไม่สำเร็จ: " + err.message);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = "<span>🔍 วิเคราะห์เพจนี้ก่อน</span>";
     }
   }
 }

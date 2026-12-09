@@ -24,7 +24,9 @@
     "activeBrandId": "brand_1792833736158",
     "scheduler": {
       "enabled": true,
-      "dailyTime": "09:30"
+      "dailyTime": "09:30",
+      "autoPostWithoutApproval": false,
+      "runAllProjects": false
     }
   },
   "agents": [

@@ -1,4 +1,6 @@
+const fs = require("fs");
 const os = require("os");
+const path = require("path");
 function getLocalNetworkIp() {
   const nets = os.networkInterfaces();
   for (const name of Object.keys(nets)) {
@@ -248,15 +250,16 @@ async function sendLineApprovalCard({
 }) {
   const brandName = brandProfile?.brandName || campaign?.projectName || "KPN บิ้วอิน เชียงใหม่";
   const localIp = getLocalNetworkIp();
-  let publicTunnelUrl = process.env.PUBLIC_APP_URL || process.env.RENDER_EXTERNAL_URL || "https://dsl-occasional-acute-finger.trycloudflare.com";
-  try {
-    const path = require("path");
-    const tFile = path.join(__dirname, "../data/active_tunnel.txt");
-    if (fs.existsSync(tFile)) {
-      const saved = fs.readFileSync(tFile, "utf8").trim();
-      if (saved.startsWith("http")) publicTunnelUrl = saved;
-    }
-  } catch(e) {}
+  let publicTunnelUrl = (process.env.PUBLIC_APP_URL || process.env.RENDER_EXTERNAL_URL || "https://kpn-ai-marketing-agency.onrender.com").replace(/\/$/, "");
+  if (!process.env.PUBLIC_APP_URL && !process.env.RENDER_EXTERNAL_URL && process.env.NODE_ENV !== "production") {
+    try {
+      const tFile = path.join(__dirname, "../data/active_tunnel.txt");
+      if (fs.existsSync(tFile)) {
+        const saved = fs.readFileSync(tFile, "utf8").trim();
+        if (saved.startsWith("http")) publicTunnelUrl = saved.replace(/\/$/, "");
+      }
+    } catch (e) {}
+  }
   const approve5gUrl = `${publicTunnelUrl}/api/campaigns/approve-get?campaignId=${encodeURIComponent(campaign.id)}`;
   const approveWifiUrl = `http://${localIp}:3080/api/campaigns/approve-get?campaignId=${encodeURIComponent(campaign.id)}`;
   const approvePcUrl = approve5gUrl;

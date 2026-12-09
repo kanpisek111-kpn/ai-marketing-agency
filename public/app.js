@@ -160,6 +160,11 @@ function connectSSE() {
         }
       }
 
+      if (msg.type === "scheduler_updated" && msg.payload?.scheduler) {
+        appState.settings.scheduler = msg.payload.scheduler;
+        renderEasyAutoControls();
+      }
+
       if (msg.type === "line_log_added" && msg.payload?.lineLogs) {
         appState.lineLogs = msg.payload.lineLogs;
         renderLineSettingsAndLogs();
@@ -2916,5 +2921,142 @@ async function handleResendLineApprovalCard(campaignId) {
     showToast(data.message || "✅ ส่งการ์ดตรวจงานเข้า LINE OA เรียบร้อยแล้ว!");
   } catch (err) {
     showToast("❌ " + err.message);
+  }
+}
+
+
+// ==========================================
+// ⚡ Easy 1-Click Auto-Run Control Bar
+// ==========================================
+function renderEasyAutoControls() {
+  const scheduler = appState.settings?.scheduler || {
+    enabled: true,
+    dailyTime: "09:30",
+    autoPostWithoutApproval: false,
+    runAllProjects: false
+  };
+
+  const toggleEl = document.getElementById("autoRunEnabledToggle");
+  const modeEl = document.getElementById("autoRunModeSelect");
+  const scopeEl = document.getElementById("autoRunScopeSelect");
+  const pillEl = document.getElementById("autopilotStatusPill");
+  const headerTextEl = document.getElementById("headerAutoBadgeText");
+  const lastInfoEl = document.getElementById("autoRunLastInfo");
+
+  const isEnabled = scheduler.enabled !== false;
+  if (toggleEl) toggleEl.checked = isEnabled;
+  if (modeEl) modeEl.value = scheduler.autoPostWithoutApproval ? "full_auto" : "approval";
+  if (scopeEl) scopeEl.value = scheduler.runAllProjects ? "all" : "active";
+
+  if (pillEl) {
+    pillEl.textContent = isEnabled ? "AUTOPILOT ON" : "AUTOPILOT PAUSED";
+    pillEl.style.background = isEnabled ? "#10b981" : "#64748b";
+    pillEl.style.color = isEnabled ? "#022c22" : "#f8fafc";
+  }
+
+  if (headerTextEl) {
+    headerTextEl.textContent = isEnabled
+      ? `ออโต้ทุกวัน ${scheduler.dailyTime || "09:30"} น.`
+      : "ปิดรันออโต้ชั่วคราว";
+  }
+
+  if (lastInfoEl) {
+    if (scheduler.lastRunAt) {
+      const lastDateStr = new Date(scheduler.lastRunAt).toLocaleString("th-TH", {
+        day: "2-digit",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit"
+      });
+      lastInfoEl.textContent = `✅ รันออโต้ล่าสุด: ${lastDateStr} • รอบถัดไป 09:30 น.`;
+    } else {
+      lastInfoEl.textContent = "☁️ Cloud Auto-Wake 09:30 น. ทุกวัน (ปิดคอมก็รัน)";
+    }
+  }
+}
+
+async function handleSaveEasyAutoSettings() {
+  const toggleEl = document.getElementById("autoRunEnabledToggle");
+  const modeEl = document.getElementById("autoRunModeSelect");
+  const scopeEl = document.getElementById("autoRunScopeSelect");
+
+  const payload = {
+    enabled: toggleEl ? toggleEl.checked : true,
+    dailyTime: appState.settings?.scheduler?.dailyTime || "09:30",
+    autoPostWithoutApproval: modeEl ? modeEl.value === "full_auto" : false,
+    runAllProjects: scopeEl ? scopeEl.value === "all" : false
+  };
+
+  try {
+    const res = await fetch("/api/scheduler", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (data.scheduler) {
+      appState.settings.scheduler = data.scheduler;
+      renderEasyAutoControls();
+      const modeText = payload.autoPostWithoutApproval ? "ออโต้ 100% โพสต์ให้เลย" : "ส่งตรวจใน LINE ก่อนโพสต์";
+      const scopeText = payload.runAllProjects ? "ทุกเพจ" : "เฉพาะเพจที่เลือก";
+      showToast(
+        payload.enabled
+          ? `✅ บันทึกโหมดออโต้แล้ว: ${modeText} (${scopeText})`
+          : "⏸️ ปิดการรันออโต้ประจำวันชั่วคราวแล้ว"
+      );
+    }
+  } catch (err) {
+    showToast("❌ บันทึกตั้งค่าออโต้ไม่สำเร็จ: " + err.message);
+  }
+}
+
+async function handleRunEasyAutoNow() {
+  const modeEl = document.getElementById("autoRunModeSelect");
+  const scopeEl = document.getElementById("autoRunScopeSelect");
+  const btn = document.getElementById("btnRunAutopilotEasy");
+
+  const autoPostWithoutApproval = modeEl ? modeEl.value === "full_auto" : false;
+  const runAllProjects = scopeEl ? scopeEl.value === "all" : false;
+
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = "<span>⏳ กำลังเดินเครื่อง AI...</span>";
+  }
+
+  showToast(
+    runAllProjects
+      ? "🚀 กำลังสั่ง AI รันออโต้ให้ครบทุกเพจพร้อมกัน..."
+      : autoPostWithoutApproval
+      ? "⚡ กำลังสั่ง AI คิดคอนเทนต์ เจนรูป และโพสต์อัตโนมัติ 100%..."
+      : "🤖 กำลังสั่ง AI คิดคอนเทนต์ เจนรูป 8K และส่งตรวจเข้า LINE..."
+  );
+
+  try {
+    const res = await fetch("/api/cron/daily-run", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        force: true,
+        source: "dashboard-1click",
+        waitForCompletion: false,
+        autoPostWithoutApproval,
+        runAllProjects,
+        brandId: runAllProjects ? null : appState.settings.activeBrandId
+      })
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) throw new Error(data.error || "สั่งรันไม่สำเร็จ");
+    if (data.scheduler) {
+      appState.settings.scheduler = data.scheduler;
+      renderEasyAutoControls();
+    }
+    await loadInitialState();
+  } catch (err) {
+    showToast("❌ เกิดข้อผิดพลาด: " + err.message);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = "<span>⚡ สั่งรันออโต้ตอนนี้ทันที</span>";
+    }
   }
 }

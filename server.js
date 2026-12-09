@@ -33,6 +33,15 @@ const {
 const PORT = process.env.PORT || 3080;
 const PUBLIC_DIR = path.join(__dirname, "public");
 
+function getPublicServerBaseUrl(req) {
+  if (process.env.PUBLIC_APP_URL) return process.env.PUBLIC_APP_URL.replace(/\/$/, "");
+  if (process.env.RENDER_EXTERNAL_URL) return process.env.RENDER_EXTERNAL_URL.replace(/\/$/, "");
+  if (req?.headers?.host && !req.headers.host.includes("localhost") && !req.headers.host.startsWith("127.")) {
+    return `${req.headers["x-forwarded-proto"] || "https"}://${req.headers.host}`;
+  }
+  return "https://kpn-ai-marketing-agency.onrender.com";
+}
+
 let db = ensureDB();
 const sseClients = new Set();
 
@@ -444,63 +453,69 @@ async function executeCampaignPipeline(campaignId) {
     saveDB(db);
   }
 
-  // ส่งการ์ดตรวจงาน (พร้อมรูปโปสเตอร์ 8K + แคปชัน + ปุ่มกดยืนยันงาน) เข้า LINE OA เสมอทุกครั้ง
-  if (db.settings.line?.enabled) {
-    try {
-      const approvalRes = await sendLineApprovalCard({
-        lineConfig: db.settings.line,
-        campaign,
-        brandProfile,
-        visualAssets: campaign.visualAssets,
-        cleanCaption,
-        serverBaseUrl: `http://localhost:${PORT}`
-      });
-      db.lineLogs.unshift({
-        id: randomUUID(),
-        campaignId: campaign.id,
-        brandId: campaign.brandId,
-        campaignTitle: `${campaign.brief?.productName || "แคมเปญ"} — 🎨 ส่งการ์ดรูป+แคปชันให้กดยืนยันใน LINE`,
-        timestamp: new Date().toISOString(),
-        status: approvalRes.success ? "sent" : "simulated",
-        details: approvalRes.message,
-        preview: cleanCaption.slice(0, 500)
-      });
-      broadcastEvent("line_log_added", { lineLogs: db.lineLogs });
-    } catch (e) {
-      console.error("Failed to send LINE approval card:", e.message);
+  const shouldRequireApproval = campaign.requireLineApproval !== false;
+
+  if (shouldRequireApproval) {
+    // ส่งการ์ดตรวจงาน (พร้อมรูปโปสเตอร์ 8K + แคปชัน + ปุ่มกดยืนยันงาน) เข้า LINE OA
+    if (db.settings.line?.enabled) {
+      try {
+        const approvalRes = await sendLineApprovalCard({
+          lineConfig: db.settings.line,
+          campaign,
+          brandProfile,
+          visualAssets: campaign.visualAssets,
+          cleanCaption,
+          serverBaseUrl: getPublicServerBaseUrl()
+        });
+        db.lineLogs.unshift({
+          id: randomUUID(),
+          campaignId: campaign.id,
+          brandId: campaign.brandId,
+          campaignTitle: `${campaign.brief?.productName || "แคมเปญ"} — 🎨 ส่งการ์ดรูป+แคปชันให้กดยืนยันใน LINE`,
+          timestamp: new Date().toISOString(),
+          status: approvalRes.success ? "sent" : "simulated",
+          details: approvalRes.message,
+          preview: cleanCaption.slice(0, 500)
+        });
+        broadcastEvent("line_log_added", { lineLogs: db.lineLogs });
+      } catch (e) {
+        console.error("Failed to send LINE approval card:", e.message);
+      }
     }
-  }
 
-  // เข้าสู่สถานะรอยืนยันงานเสมอ เพื่อให้ผู้ใช้สามารถตรวจดูผลงานใน LINE และกด "✅ ยืนยัน" เพื่อโพสต์
-  campaign.status = "awaiting_approval";
-  campaign.approvalStatus = "pending";
-  if (campaign.postingSteps) {
-    campaign.postingSteps.forEach((p) => {
-      p.status = "pending";
-      p.note = "🟡 ส่งรูป+แคปชันเข้า LINE แล้ว (รอคุณกด '✅ ยืนยัน' ใน LINE หรือหน้าเว็บ)";
+    // เข้าสู่สถานะรอยืนยันงาน เพื่อให้ผู้ใช้ตรวจดูผลงานใน LINE และกด "✅ ยืนยัน" เพื่อโพสต์
+    campaign.status = "awaiting_approval";
+    campaign.approvalStatus = "pending";
+    if (campaign.postingSteps) {
+      campaign.postingSteps.forEach((p) => {
+        p.status = "pending";
+        p.note = "🟡 ส่งรูป+แคปชันเข้า LINE แล้ว (รอคุณกด '✅ ยืนยัน' ใน LINE หรือหน้าเว็บ)";
+      });
+    }
+    campaign.logs.push({
+      time: new Date().toLocaleTimeString("th-TH"),
+      agentName: "LINE Approval Gate",
+      avatar: "📲",
+      message: `ส่งการ์ดรูปผลงาน + แคปชันเข้า LINE OA เรียบร้อยแล้ว! กดปุ่ม "✅ ยืนยัน & โพสต์ทุกเพจ" ใน LINE เพื่อปล่อยโพสต์ได้เลย`
     });
+    saveDB(db);
+    broadcastEvent("campaign_awaiting_approval", { campaign });
+    return;
   }
-  campaign.logs.push({
-    time: new Date().toLocaleTimeString("th-TH"),
-    agentName: "LINE Approval Gate",
-    avatar: "📲",
-    message: `ส่งการ์ดรูปผลงาน + แคปชันเข้า LINE OA เรียบร้อยแล้ว! กดปุ่ม "✅ ยืนยัน & โพสต์ทุกเพจ" ใน LINE เพื่อปล่อยโพสต์ได้เลย`
-  });
-  saveDB(db);
-  broadcastEvent("campaign_awaiting_approval", { campaign });
-  return;
 
+  // โหมด Auto 100% (ไม่รอกดยืนยัน): ปล่อยโพสต์ลงทุกช่องทางอัตโนมัติทันที
   campaign.approvalStatus = "approved";
+  campaign.status = "posting";
   campaign.logs.push({
     time: new Date().toLocaleTimeString("th-TH"),
     agentName: "Social Auto-Publisher",
     avatar: "📤",
-    message: `ทีม AI เตรียมคอนเทนต์และรูปโปสเตอร์ครบ 7 แผนกแล้ว! เริ่มวิ่งไล่โพสต์ลงเพจทีละช่องทาง (Facebook -> TikTok -> Instagram -> LINE OA)...`
+    message: `⚡ [Full Auto Mode] ทีม AI เตรียมคอนเทนต์และรูปโปสเตอร์ครบ 7 แผนกแล้ว! เริ่มปล่อยโพสต์ลงเพจอัตโนมัติ (Facebook -> TikTok -> Instagram -> LINE OA)...`
   });
   saveDB(db);
   broadcastEvent("campaign_updated", { campaign });
 
-  // 3. เริ่มวิ่งไล่โพสต์ลงเพจทีละช่องทาง (FB -> TikTok -> IG -> LINE)
+  // เริ่มวิ่งไล่โพสต์ลงเพจทีละช่องทาง (FB -> TikTok -> IG -> LINE)
   await executeSequentialPlatformPosting(campaign.id);
 }
 
@@ -618,6 +633,114 @@ const server = http.createServer(async (req, res) => {
   }
 
   try {
+    // 0. Health Check & Cloud Keep-Alive Endpoint
+    if (pathname === "/api/health" && req.method === "GET") {
+      const now = new Date();
+      return sendJSON(res, 200, {
+        ok: true,
+        status: "online",
+        serverTimeUtc: now.toISOString(),
+        timeBangkok: now.toLocaleTimeString("en-GB", { timeZone: "Asia/Bangkok", hour: "2-digit", minute: "2-digit", second: "2-digit" }),
+        todayBangkok: now.toLocaleDateString("en-GB", { timeZone: "Asia/Bangkok" }),
+        scheduler: db.settings.scheduler || { enabled: true, dailyTime: "09:30", autoPostWithoutApproval: false, runAllProjects: false },
+        activeBrandId: db.settings.activeBrandId,
+        totalProjects: (db.brandProfiles || []).length
+      });
+    }
+
+    // 0.1 ตั้งค่าระบบ Auto-Run (เปิด/ปิด, เวลา, โหมดโพสต์อัตโนมัติ 100%, รันทุกเพจ)
+    if (pathname === "/api/scheduler" && req.method === "POST") {
+      const body = await parseBody(req);
+      const current = db.settings.scheduler || {
+        enabled: true,
+        dailyTime: "09:30",
+        autoPostWithoutApproval: false,
+        runAllProjects: false
+      };
+      db.settings.scheduler = {
+        ...current,
+        ...(body.enabled !== undefined ? { enabled: Boolean(body.enabled) } : {}),
+        ...(body.dailyTime ? { dailyTime: String(body.dailyTime).trim() } : {}),
+        ...(body.autoPostWithoutApproval !== undefined ? { autoPostWithoutApproval: Boolean(body.autoPostWithoutApproval) } : {}),
+        ...(body.runAllProjects !== undefined ? { runAllProjects: Boolean(body.runAllProjects) } : {})
+      };
+      saveDB(db);
+      broadcastEvent("scheduler_updated", { scheduler: db.settings.scheduler });
+      return sendJSON(res, 200, { ok: true, scheduler: db.settings.scheduler, settings: db.settings });
+    }
+
+    // 0.2 Cloud Cron Trigger (สำหรับ GitHub Actions / UptimeRobot / กดสั่งจากมือถือ เพื่อปลุก Render และรันอัตโนมัติทุกวัน 24/7)
+    if (pathname === "/api/cron/daily-run" && (req.method === "GET" || req.method === "POST")) {
+      const body = req.method === "POST" ? await parseBody(req) : {};
+      const force = parsedUrl.searchParams.get("force") === "1" || body.force === true;
+      const waitForCompletion = parsedUrl.searchParams.get("wait") !== "0" && body.waitForCompletion !== false;
+      const source = parsedUrl.searchParams.get("source") || body.source || "cloud-cron";
+      const overrideAutoPost =
+        parsedUrl.searchParams.has("autoPost")
+          ? parsedUrl.searchParams.get("autoPost") === "1"
+          : body.autoPostWithoutApproval;
+      const overrideRunAll =
+        parsedUrl.searchParams.has("all")
+          ? parsedUrl.searchParams.get("all") === "1"
+          : body.runAllProjects;
+
+      const schedulerConfig = db.settings.scheduler || {
+        enabled: true,
+        dailyTime: "09:30",
+        autoPostWithoutApproval: false,
+        runAllProjects: false
+      };
+
+      const now = new Date();
+      const todayDate = now.toLocaleDateString("en-GB", { timeZone: "Asia/Bangkok" });
+      const timeBangkok = now.toLocaleTimeString("en-GB", { timeZone: "Asia/Bangkok", hour: "2-digit", minute: "2-digit" });
+
+      if (!schedulerConfig.enabled && !force) {
+        return sendJSON(res, 200, {
+          ok: true,
+          triggered: false,
+          reason: "Scheduler is currently disabled",
+          todayDate,
+          timeBangkok,
+          scheduler: schedulerConfig
+        });
+      }
+
+      if (!force && (lastDailyRunDate === todayDate || schedulerConfig.lastRunDate === todayDate)) {
+        return sendJSON(res, 200, {
+          ok: true,
+          triggered: false,
+          reason: `Already ran today (${todayDate})`,
+          todayDate,
+          timeBangkok,
+          scheduler: schedulerConfig
+        });
+      }
+
+      const result = await triggerDailyAutopilotRun({
+        source,
+        waitForCompletion,
+        overrideAutoPost,
+        overrideRunAll,
+        brandId: body.brandId || parsedUrl.searchParams.get("brandId") || null
+      });
+
+      return sendJSON(res, 200, {
+        ok: true,
+        triggered: true,
+        source,
+        todayDate,
+        timeBangkok,
+        campaignsCreated: result.campaigns.map((c) => ({
+          id: c.id,
+          projectName: c.projectName,
+          status: c.status,
+          requireLineApproval: c.requireLineApproval
+        })),
+        scheduler: db.settings.scheduler
+      });
+    }
+
     // 1. ดึงข้อมูลเริ่มต้นทั้งหมดของระบบ
     if (pathname === "/api/state" && req.method === "GET") {
       return sendJSON(res, 200, {
@@ -896,7 +1019,15 @@ const server = http.createServer(async (req, res) => {
         ...body,
         apiKeys: { ...db.settings.apiKeys, ...(body.apiKeys || {}) },
         models: { ...db.settings.models, ...(body.models || {}) },
-        line: { ...db.settings.line, ...(body.line || {}) }
+        line: { ...db.settings.line, ...(body.line || {}) },
+        scheduler: {
+          enabled: true,
+          dailyTime: "09:30",
+          autoPostWithoutApproval: false,
+          runAllProjects: false,
+          ...(db.settings.scheduler || {}),
+          ...(body.scheduler || {})
+        }
       };
       saveDB(db);
       return sendJSON(res, 200, { ok: true, settings: db.settings });
@@ -1175,7 +1306,7 @@ const server = http.createServer(async (req, res) => {
         brandProfile,
         visualAssets: campaign.visualAssets,
         cleanCaption,
-        serverBaseUrl: `http://localhost:${PORT}`
+        serverBaseUrl: getPublicServerBaseUrl(req)
       });
 
       db.lineLogs.unshift({
@@ -1767,79 +1898,151 @@ server.listen(PORT, () => {
 });
 
 // ==========================================
-// ⏰ ระบบตั้งเวลาเดินเครื่องอัตโนมัติประจำวัน (Daily Scheduled Routine)
+// ⏰ ระบบตั้งเวลาเดินเครื่องอัตโนมัติประจำวัน (Daily Scheduled Routine + Cloud Cron)
 // ==========================================
-let lastDailyRunDate = "";
+let lastDailyRunDate = db.settings?.scheduler?.lastRunDate || "";
 
-async function triggerDailyAutopilotRun() {
-  const activeBrand =
-    db.brandProfiles.find((b) => b.id === db.settings.activeBrandId) ||
-    db.brandProfiles[0];
-  if (!activeBrand) return;
-
-  const autoBrief = generateAutonomousBriefForBrand(activeBrand);
-  const channels = {
-    fbUrl: activeBrand.fbUrl || "",
-    tiktokUrl: activeBrand.tiktokUrl || "",
-    igUrl: activeBrand.igUrl || "",
-    lineUrl: activeBrand.lineUrl || "",
-    websiteUrl: activeBrand.websiteUrl || "",
-    shopUrl: activeBrand.shopUrl || "",
-    contactPhone: activeBrand.contactPhone || ""
+async function triggerDailyAutopilotRun(options = {}) {
+  const schedulerConfig = db.settings?.scheduler || {
+    enabled: true,
+    dailyTime: "09:30",
+    autoPostWithoutApproval: false,
+    runAllProjects: false
   };
-  const brief = { ...autoBrief, channels };
+
+  const autoPostWithoutApproval =
+    options.overrideAutoPost !== undefined
+      ? Boolean(options.overrideAutoPost)
+      : Boolean(schedulerConfig.autoPostWithoutApproval);
+
+  const runAllProjects =
+    options.overrideRunAll !== undefined
+      ? Boolean(options.overrideRunAll)
+      : Boolean(schedulerConfig.runAllProjects);
+
+  const source = options.source || "daily-scheduler";
+  const waitForCompletion = Boolean(options.waitForCompletion);
+
+  let targetBrands = [];
+  if (options.brandId) {
+    const found = db.brandProfiles.find((b) => b.id === options.brandId);
+    if (found) targetBrands = [found];
+  } else if (runAllProjects) {
+    targetBrands = [...(db.brandProfiles || [])];
+  } else {
+    const activeBrand =
+      db.brandProfiles.find((b) => b.id === db.settings.activeBrandId) ||
+      db.brandProfiles[0];
+    if (activeBrand) targetBrands = [activeBrand];
+  }
+
+  if (targetBrands.length === 0) return { campaigns: [] };
+
+  const now = new Date();
+  const todayDate = now.toLocaleDateString("en-GB", { timeZone: "Asia/Bangkok" });
+  const timeStr = now.toLocaleTimeString("en-GB", { timeZone: "Asia/Bangkok", hour: "2-digit", minute: "2-digit" });
+
+  lastDailyRunDate = todayDate;
+  if (!db.settings.scheduler) {
+    db.settings.scheduler = { enabled: true, dailyTime: "09:30", autoPostWithoutApproval: false, runAllProjects: false };
+  }
+  db.settings.scheduler.lastRunAt = now.toISOString();
+  db.settings.scheduler.lastRunDate = todayDate;
+  db.settings.scheduler.lastRunSource = source;
+  saveDB(db);
+
+  const modeLabel = autoPostWithoutApproval
+    ? "⚡ โหมดออโต้ 100% (โพสต์ให้เลยอัตโนมัติ)"
+    : "📲 โหมดส่งการ์ดตรวจงานเข้า LINE ก่อนโพสต์";
+
+  const brandNamesSummary = targetBrands.map((b) => b.brandName).join(", ");
+  if (db.settings.line?.enabled) {
+    pushLineNotificationAndLog({
+      campaign: null,
+      titleSuffix: `⏰ เริ่มรันออโต้ประจำวัน (${timeStr} น.)`,
+      messageText: [
+        `⏰ [AI Autopilot เริ่มเดินเครื่องอัตโนมัติ — ${timeStr} น.]`,
+        `📁 เพจที่รัน (${targetBrands.length} เพจ): ${brandNamesSummary}`,
+        `⚙️ รูปแบบ: ${modeLabel}`,
+        `🤖 ทีม AI ทั้ง 7 แผนกกำลังคิดแคมเปญและออกแบบรูป 8K ให้ทันทีครับ!`
+      ].join("\n")
+    }).catch(() => {});
+  }
 
   const activeAgents = db.agents
     .filter((a) => a.enabled !== false)
     .sort((a, b) => (a.stepOrder || 99) - (b.stepOrder || 99));
 
-  const campaign = {
-    id: randomUUID(),
-    brandId: activeBrand.id || "brand_default_1",
-    projectName: activeBrand.brandName || brief.productName,
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
-    status: "starting",
-    activeAgentId: null,
-    isAutopilot: true,
-    isDailyRoutine: true,
-    requireLineApproval: true,
-    approvalStatus: "pending",
-    brief,
-    postingSteps: buildInitialPostingSteps(channels, brief.platforms),
-    steps: activeAgents.map((a) => ({
-      agentId: a.id,
-      agentName: a.name,
-      role: a.role,
-      department: a.department,
-      avatar: a.avatar,
-      color: a.color,
-      status: "pending",
-      output: "",
-      providerUsed: "",
-      modelUsed: ""
-    })),
-    logs: [
-      {
-        time: new Date().toLocaleTimeString("th-TH"),
-        agentName: "Daily Scheduler",
-        avatar: "⏰",
-        message: `[Daily Routine] ถึงเวลาเดินเครื่องประจำวัน! Aria กำลังคิดแคมเปญใหม่ให้ "${activeBrand.brandName}" + Maya เจนรูปบิ้วอิน 8K และส่งตรวจใน LINE...`
-      }
-    ]
-  };
+  const createdCampaigns = [];
 
-  campaign.visualAssets = generateCampaignVisualAssets(campaign, activeBrand);
-  campaign.connectedTools = buildAgentConnectedToolsOutput(campaign, activeBrand);
+  for (const brand of targetBrands) {
+    const autoBrief = generateAutonomousBriefForBrand(brand);
+    const channels = {
+      fbUrl: brand.fbUrl || "",
+      tiktokUrl: brand.tiktokUrl || "",
+      igUrl: brand.igUrl || "",
+      lineUrl: brand.lineUrl || "",
+      websiteUrl: brand.websiteUrl || "",
+      shopUrl: brand.shopUrl || "",
+      contactPhone: brand.contactPhone || ""
+    };
+    const brief = { ...autoBrief, channels };
 
-  db.campaigns.unshift(campaign);
-  saveDB(db);
-  broadcastEvent("campaign_created", { campaign });
+    const campaign = {
+      id: randomUUID(),
+      brandId: brand.id || "brand_default_1",
+      projectName: brand.brandName || brief.productName,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      status: "starting",
+      activeAgentId: null,
+      isAutopilot: true,
+      isDailyRoutine: true,
+      requireLineApproval: !autoPostWithoutApproval,
+      approvalStatus: "pending",
+      brief,
+      postingSteps: buildInitialPostingSteps(channels, brief.platforms),
+      steps: activeAgents.map((a) => ({
+        agentId: a.id,
+        agentName: a.name,
+        role: a.role,
+        department: a.department,
+        avatar: a.avatar,
+        color: a.color,
+        status: "pending",
+        output: "",
+        providerUsed: "",
+        modelUsed: ""
+      })),
+      logs: [
+        {
+          time: new Date().toLocaleTimeString("th-TH"),
+          agentName: "Daily Autopilot",
+          avatar: "⏰",
+          message: `[Auto-Run: ${source}] เริ่มเดินเครื่องให้ "${brand.brandName}" (${modeLabel})`
+        }
+      ]
+    };
 
-  executeCampaignPipeline(campaign.id);
+    campaign.visualAssets = generateCampaignVisualAssets(campaign, brand);
+    campaign.connectedTools = buildAgentConnectedToolsOutput(campaign, brand);
+
+    db.campaigns.unshift(campaign);
+    saveDB(db);
+    broadcastEvent("campaign_created", { campaign });
+    createdCampaigns.push(campaign);
+
+    if (waitForCompletion) {
+      await executeCampaignPipeline(campaign.id);
+    } else {
+      executeCampaignPipeline(campaign.id);
+    }
+  }
+
+  return { campaigns: createdCampaigns };
 }
 
-// ตรวจสอบเวลาทุกๆ 30 วินาที
+// ตรวจสอบเวลาทุกๆ 30 วินาที (ทำงานเสริมคู่กับ Cloud Cron บน GitHub Actions)
 setInterval(() => {
   try {
     const schedulerConfig = db.settings?.scheduler || { enabled: true, dailyTime: "09:30" };
@@ -1849,22 +2052,9 @@ setInterval(() => {
     const timeStr = now.toLocaleTimeString("en-GB", { timeZone: "Asia/Bangkok", hour: "2-digit", minute: "2-digit" });
     const todayDate = now.toLocaleDateString("en-GB", { timeZone: "Asia/Bangkok" });
 
-    if (timeStr === schedulerConfig.dailyTime && lastDailyRunDate !== todayDate) {
-      lastDailyRunDate = todayDate;
+    if (timeStr === schedulerConfig.dailyTime && lastDailyRunDate !== todayDate && schedulerConfig.lastRunDate !== todayDate) {
       console.log(`⏰ [Daily Routine Triggered] ถึงเวลา ${timeStr} น. เริ่มเดินเครื่องประจำวันอัตโนมัติ...`);
-      if (!db.settings.scheduler) db.settings.scheduler = { enabled: true, dailyTime: "09:30" };
-      db.settings.scheduler.lastRunAt = new Date().toISOString();
-      db.settings.scheduler.lastRunDate = todayDate;
-      saveDB(db);
-
-      const activeBrand = db.brandProfiles.find((b) => b.id === db.settings.activeBrandId) || db.brandProfiles[0];
-      pushLineNotificationAndLog({
-        campaign: null,
-        titleSuffix: `⏰ ถึงเวลา ${timeStr} น. เริ่มเดินเครื่องประจำวันอัตโนมัติ!`,
-        messageText: `⏰ [แจ้งเตือน: ถึงเวลา ${timeStr} น. เริ่มเดินเครื่องประจำวัน]\n\n📁 โปรเจกต์: ${activeBrand?.brandName || "KPN บิ้วอิน เชียงใหม่"}\n🤖 Aria กำลังคิดแคมเปญใหม่ และส่งต่อให้ Maya เจนรูปบิ้วอิน 8K\n📲 เมื่อออกแบบเสร็จ ระบบจะส่งการ์ดรูป+แคปชันมารอให้กดยืนยันใน LINE ภายใน 1 นาทีครับ!`
-      }).catch(() => {});
-
-      triggerDailyAutopilotRun();
+      triggerDailyAutopilotRun({ source: "internal-timer", waitForCompletion: false });
     }
   } catch (e) {
     console.error("Daily Scheduler Error:", e.message);

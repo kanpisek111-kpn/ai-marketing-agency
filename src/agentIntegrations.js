@@ -7,6 +7,7 @@ const path = require("path");
 function getActiveBaseUrl() {
   if (process.env.PUBLIC_APP_URL) return process.env.PUBLIC_APP_URL.replace(/\/$/, "");
   if (process.env.RENDER_EXTERNAL_URL) return process.env.RENDER_EXTERNAL_URL.replace(/\/$/, "");
+  if (process.env.NODE_ENV === "production") return "https://kpn-ai-marketing-agency.onrender.com";
   try {
     const tFile = path.join(__dirname, "../data/active_tunnel.txt");
     if (fs.existsSync(tFile)) {
@@ -14,7 +15,7 @@ function getActiveBaseUrl() {
       if (saved.startsWith("http")) return saved;
     }
   } catch (e) {}
-  return "https://dsl-occasional-acute-finger.trycloudflare.com";
+  return "https://kpn-ai-marketing-agency.onrender.com";
 }
 
 function getBuiltinPhotographyCatalog() {

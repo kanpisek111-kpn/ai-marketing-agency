@@ -1,0 +1,98 @@
+name: AI Marketing Daily Autopilot (09:30 TH)
+
+on:
+  schedule:
+    # 02:30 UTC = 09:30 น. เวลาประเทศไทย (UTC+7) ทุกวันอัตโนมัติ (ฟรี 100% แม้ปิดคอมพิวเตอร์)
+    - cron: "30 2 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "บังคับรันทันทีแม้วันนี้รันไปแล้ว (true/false)"
+        required: false
+        default: "true"
+        type: choice
+        options:
+          - "true"
+          - "false"
+      auto_post:
+        description: "โหมดโพสต์ (default=ตามหน้าเว็บ, true=โพสต์อัตโนมัติ 100%, false=ส่งตรวจใน LINE ก่อน)"
+        required: false
+        default: "default"
+        type: choice
+        options:
+          - "default"
+          - "true"
+          - "false"
+      run_all_projects:
+        description: "ขอบเขต (default=ตามหน้าเว็บ, true=รันทุกเพจ, false=รันเฉพาะเพจหลัก)"
+        required: false
+        default: "default"
+        type: choice
+        options:
+          - "default"
+          - "true"
+          - "false"
+
+jobs:
+  run-daily-autopilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      APP_URL: "https://kpn-ai-marketing-agency.onrender.com"
+
+    steps:
+      - name: Wake up Render Cloud Server (/api/health)
+        run: |
+          echo "🌅 กำลังปลุก Render Cloud Server: $APP_URL/api/health"
+          for i in $(seq 1 10); do
+            HTTP_CODE=$(curl -s -o /tmp/health.json -w "%{http_code}" --max-time 30 "$APP_URL/api/health" || echo "000")
+            echo "Attempt $i -> HTTP $HTTP_CODE"
+            if [ "$HTTP_CODE" = "200" ]; then
+              echo "✅ Server ตื่นพร้อมทำงานแล้ว:"
+              cat /tmp/health.json
+              echo ""
+              exit 0
+            fi
+            sleep 12
+          done
+          echo "❌ ไม่สามารถปลุกเซิร์ฟเวอร์ได้ภายในเวลาที่กำหนด"
+          exit 1
+
+      - name: Trigger Daily AI Marketing Autopilot
+        run: |
+          FORCE_VAL="false"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            FORCE_VAL="${{ github.event.inputs.force || 'true' }}"
+          fi
+
+          PAYLOAD="{\"source\":\"github-actions\",\"waitForCompletion\":true,\"force\":${FORCE_VAL}"
+
+          if [ "${{ github.event.inputs.auto_post }}" = "true" ]; then
+            PAYLOAD="${PAYLOAD},\"autoPostWithoutApproval\":true"
+          elif [ "${{ github.event.inputs.auto_post }}" = "false" ]; then
+            PAYLOAD="${PAYLOAD},\"autoPostWithoutApproval\":false"
+          fi
+
+          if [ "${{ github.event.inputs.run_all_projects }}" = "true" ]; then
+            PAYLOAD="${PAYLOAD},\"runAllProjects\":true"
+          elif [ "${{ github.event.inputs.run_all_projects }}" = "false" ]; then
+            PAYLOAD="${PAYLOAD},\"runAllProjects\":false"
+          fi
+
+          PAYLOAD="${PAYLOAD}}"
+          echo "🚀 กำลังสั่งรัน Autopilot: $PAYLOAD"
+
+          HTTP_CODE=$(curl -s -o /tmp/cron_res.json -w "%{http_code}" --max-time 180 \
+            -X POST "$APP_URL/api/cron/daily-run" \
+            -H "Content-Type: application/json" \
+            -d "$PAYLOAD")
+
+          echo "HTTP Status: $HTTP_CODE"
+          cat /tmp/cron_res.json
+          echo ""
+
+          if [ "$HTTP_CODE" != "200" ]; then
+            echo "❌ Trigger failed with HTTP $HTTP_CODE"
+            exit 1
+          fi
+          echo "🎉 สั่งรัน AI Marketing Autopilot ประจำวันสำเร็จเรียบร้อย!"

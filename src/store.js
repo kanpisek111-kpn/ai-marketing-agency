@@ -118,6 +118,12 @@ function getInitialDB() {
         sendMode: "broadcast", // "push" | "broadcast"
         channelAccessToken: process.env.LINE_CHANNEL_ACCESS_TOKEN || "",
         targetId: ""
+      },
+      scheduler: {
+        enabled: true,
+        dailyTime: "09:30",
+        autoPostWithoutApproval: false,
+        runAllProjects: false
       }
     },
     brandProfiles: DEFAULT_BRAND_PROFILES,
@@ -152,6 +158,19 @@ function ensureDB() {
       if (parsed.settings.line.notifyOnStart === undefined) parsed.settings.line.notifyOnStart = true;
       if (parsed.settings.line.notifyOnEachStep === undefined) parsed.settings.line.notifyOnEachStep = true;
       if (parsed.settings.line.autoSendOnComplete === undefined) parsed.settings.line.autoSendOnComplete = true;
+    }
+    if (!parsed.settings.scheduler) {
+      parsed.settings.scheduler = {
+        enabled: true,
+        dailyTime: "09:30",
+        autoPostWithoutApproval: false,
+        runAllProjects: false
+      };
+    } else {
+      if (parsed.settings.scheduler.enabled === undefined) parsed.settings.scheduler.enabled = true;
+      if (!parsed.settings.scheduler.dailyTime) parsed.settings.scheduler.dailyTime = "09:30";
+      if (parsed.settings.scheduler.autoPostWithoutApproval === undefined) parsed.settings.scheduler.autoPostWithoutApproval = false;
+      if (parsed.settings.scheduler.runAllProjects === undefined) parsed.settings.scheduler.runAllProjects = false;
     }
     if (!parsed.brandProfiles || parsed.brandProfiles.length === 0) {
       parsed.brandProfiles = DEFAULT_BRAND_PROFILES;

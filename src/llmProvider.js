@@ -1,3 +1,4 @@
+const { getLeadMagnetUrl } = require("./growthSuite");
 // src/llmProvider.js
 // ระบบเชื่อมต่อ Multi-LLM (Google Gemini, OpenAI GPT, Anthropic Claude) + Smart Simulation Mode พร้อมผูกข้อมูลลิงก์เพจหลัก (FB / TikTok / IG / LINE / Web)
 
@@ -147,8 +148,17 @@ async function generateSimulatedResponse({ agent, brief }) {
     .filter(Boolean)
     .join("\n") || `- 📘 **เพจหลัก:** ${shortBrandName}`;
 
+  const quoteUrl = brief.leadMagnetUrl || getLeadMagnetUrl({ brandName: shortBrandName, productDefault: brand, id: brief.brandId || "" });
+  const quoteLabel =
+    niche === "construction"
+      ? "🧮 เช็กวงเงินกู้ & ประเมินงบสร้างบ้านฟรี (30 วิ)"
+      : niche === "pet"
+      ? "🐾 ช่วยเลือกไซส์เตียงน้องหมาที่พอดีตัว (10 วิ)"
+      : "🧮 คำนวณราคาประเมินฟรีทันที (30 วิ)";
+
   const ctaFooterBlock = [
     `📌 **สนใจสอบถาม / ประเมินราคาฟรี:**`,
+    `${quoteLabel}: ${quoteUrl}`,
     fbLink ? `💬 ทัก Inbox เพจ: ${fbLink}` : `💬 ทักแชทเพจ ${shortBrandName} ได้เลย`,
     lineLink ? `📲 แอด LINE OA: ${lineLink}` : null,
     phone ? `📞 โทรสอบถามด่วน: ${phone}` : null,

@@ -24,6 +24,14 @@ const {
   buildAgentConnectedToolsOutput
 } = require("./src/agentIntegrations");
 const {
+  getLeadMagnetUrl,
+  getSalesCloserKit,
+  getMetaAdsBlueprint,
+  renderLeadMagnetPageHtml,
+  scanFacebookPageCommentsForLeads,
+  buildCrmFollowUpLineReport
+} = require("./src/growthSuite");
+const {
   analyzeBrandPageDeeply,
   formatDeepPageAnalysisLineMessage
 } = require("./src/pageAnalyzer");
@@ -329,6 +337,8 @@ async function executeCampaignPipeline(campaignId) {
     const pageAnalysis = await analyzeBrandPageDeeply(targetBrandForAudit, db);
     campaign.pageAnalysis = pageAnalysis;
     campaign.brief.pageAnalysis = pageAnalysis;
+    campaign.brief.brandId = targetBrandForAudit.id || campaign.brandId;
+    campaign.brief.leadMagnetUrl = getLeadMagnetUrl(targetBrandForAudit, getPublicServerBaseUrl());
     targetBrandForAudit.lastPageAnalysis = pageAnalysis;
 
     if (pageAnalysis.realPhone) {
@@ -791,6 +801,208 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
+    // 0.5 หน้าเว็บคำนวณราคา / เช็กวงเงินกู้ / เลือกไซส์เตียงน้องหมา (Interactive Lead Magnet Pages)
+    if ((pathname === "/quote" || pathname.startsWith("/quote/")) && req.method === "GET") {
+      const slug = pathname.replace(/^\/quote\/?/, "").trim() || "builtin";
+      const qBrandId = parsedUrl.searchParams.get("brandId") || "";
+      const matchedBrand =
+        (db.brandProfiles || []).find((b) => b.id === qBrandId) ||
+        (db.brandProfiles || []).find((b) => {
+          const n = (b.brandName || "").toLowerCase();
+          if (slug === "pet") return n.includes("น้องหมา") || n.includes("หมา");
+          if (slug === "construction") return n.includes("สร้างบ้าน") || n.includes("construction");
+          if (slug === "builtin") return n.includes("บิ้วอิน");
+          return b.id === slug;
+        }) ||
+        db.brandProfiles[0] ||
+        {};
+
+      const html = renderLeadMagnetPageHtml({ slug, brandProfile: matchedBrand });
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+      return res.end(html);
+    }
+
+    // 0.6 ดึงชุดเครื่องมือหาลูกค้าทั้งหมดของเพจ (Lead Magnet URL + Sales Scripts + Meta Ads Blueprint + CRM Leads)
+    if (pathname === "/api/growth/kit" && req.method === "GET") {
+      const brandId = parsedUrl.searchParams.get("brandId") || db.settings.activeBrandId;
+      const brand =
+        (db.brandProfiles || []).find((b) => b.id === brandId) ||
+        db.brandProfiles[0] ||
+        {};
+      const baseUrl = getPublicServerBaseUrl(req);
+      return sendJSON(res, 200, {
+        ok: true,
+        brandId: brand.id,
+        brandName: brand.brandName,
+        leadMagnetUrl: getLeadMagnetUrl(brand, baseUrl),
+        allLeadMagnetLinks: (db.brandProfiles || []).map((b) => ({
+          brandId: b.id,
+          brandName: b.brandName,
+          icon: b.icon || "📁",
+          url: getLeadMagnetUrl(b, baseUrl)
+        })),
+        salesKit: getSalesCloserKit(brand),
+        adsBlueprint: getMetaAdsBlueprint(brand),
+        leads: db.leads || [],
+        aiBrainStatus: {
+          activeProvider: db.settings.activeProvider || "simulation",
+          hasGeminiKey: Boolean(db.settings.apiKeys?.gemini),
+          hasOpenAiKey: Boolean(db.settings.apiKeys?.openai),
+          hasClaudeKey: Boolean(db.settings.apiKeys?.claude)
+        }
+      });
+    }
+
+    // 0.7 รับรายชื่อลูกค้าใหม่ (จากหน้าคำนวณราคา /quote หรือเพิ่มเองใน CRM) + เด้งแจ้งเตือน LINE OA ทันที!
+    if (pathname === "/api/leads/submit" && req.method === "POST") {
+      const body = await parseBody(req);
+      if (!db.leads) db.leads = [];
+      const matchedBrand =
+        (db.brandProfiles || []).find((b) => b.id === body.brandId) ||
+        (db.brandProfiles || []).find((b) => b.brandName === body.brandName) ||
+        db.brandProfiles[0] ||
+        {};
+
+      const newLead = {
+        id: randomUUID(),
+        brandId: matchedBrand.id || body.brandId || db.settings.activeBrandId,
+        brandName: body.brandName || matchedBrand.brandName || "เพจหลัก",
+        name: String(body.name || "ลูกค้าใหม่").trim(),
+        contact: String(body.contact || "-").trim(),
+        estimateSummary: String(body.estimateSummary || "").trim(),
+        note: String(body.note || "").trim(),
+        source: body.source || "quote_calculator",
+        status: "new", // new | contacted | quoted | won | lost
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      };
+
+      db.leads.unshift(newLead);
+      saveDB(db);
+      broadcastEvent("leads_updated", { leads: db.leads, newLead });
+
+      // เด้งแจ้งเตือน "🔥 ลูกค้าใหม่เข้าแล้ว!" เข้า LINE OA ทันทีเพื่อให้รีบโทร/ทักปิดการขาย
+      if (db.settings.line?.enabled) {
+        const alertText = [
+          `🔥 [ลูกค้าใหม่เข้าแล้ว! พร้อมปิดการขาย]`,
+          `━━━━━━━━━━━━━━━━━━`,
+          `📁 เพจ: ${newLead.brandName}`,
+          `👤 ชื่อลูกค้า: ${newLead.name}`,
+          `📞 เบอร์/LINE: ${newLead.contact}`,
+          newLead.estimateSummary ? `🧮 ประเมินเบื้องต้น: ${newLead.estimateSummary}` : "",
+          newLead.note ? `📝 รายละเอียดเพิ่ม: ${newLead.note}` : "",
+          `━━━━━━━━━━━━━━━━━━`,
+          `⚡ แนะนำ: รีบติดต่อกลับภายใน 5 นาที โอกาสปิดการขายสูงขึ้น 3 เท่า!`
+        ].filter(Boolean).join("\n");
+
+        pushLineNotificationAndLog({
+          campaign: null,
+          titleSuffix: `🔥 ลูกค้าใหม่: ${newLead.name} (${newLead.brandName})`,
+          messageText: alertText
+        }).catch(() => {});
+      }
+
+      return sendJSON(res, 200, { ok: true, lead: newLead, leads: db.leads });
+    }
+
+    // 0.8 อัปเดตสถานะ / โน้ต / ลบรายชื่อลูกค้าใน CRM
+    if (pathname === "/api/leads/update" && req.method === "POST") {
+      const body = await parseBody(req);
+      if (!db.leads) db.leads = [];
+      if (body.action === "delete" && body.leadId) {
+        db.leads = db.leads.filter((l) => l.id !== body.leadId);
+        saveDB(db);
+        broadcastEvent("leads_updated", { leads: db.leads });
+        return sendJSON(res, 200, { ok: true, leads: db.leads });
+      }
+      const target = db.leads.find((l) => l.id === body.leadId);
+      if (!target) return sendJSON(res, 404, { error: "ไม่พบรายชื่อลูกค้านี้" });
+      if (body.status) target.status = body.status;
+      if (body.note !== undefined) target.note = String(body.note);
+      target.updatedAt = new Date().toISOString();
+      saveDB(db);
+      broadcastEvent("leads_updated", { leads: db.leads });
+      return sendJSON(res, 200, { ok: true, lead: target, leads: db.leads });
+    }
+
+    // 0.9 สแกนคอมเมนต์ Facebook หาลูกค้าทัก "สนใจ / ราคา" (+ ตอบคอมเมนต์อัตโนมัติถ้าเลือก) -> เก็บเข้า CRM & แจ้ง LINE
+    if (pathname === "/api/leads/scan-comments" && req.method === "POST") {
+      const body = await parseBody(req);
+      const brand =
+        (db.brandProfiles || []).find((b) => b.id === (body.brandId || db.settings.activeBrandId)) ||
+        db.brandProfiles[0];
+      if (!db.leads) db.leads = [];
+      const existingCommentIds = db.leads.map((l) => l.commentId).filter(Boolean);
+
+      const scanRes = await scanFacebookPageCommentsForLeads({
+        brandProfile: brand,
+        existingCommentIds,
+        autoReply: Boolean(body.autoReply)
+      });
+
+      if (!scanRes.ok) {
+        return sendJSON(res, 400, { error: scanRes.error });
+      }
+
+      const added = [];
+      for (const fl of scanRes.foundLeads) {
+        const leadObj = {
+          id: randomUUID(),
+          commentId: fl.commentId,
+          brandId: brand.id,
+          brandName: brand.brandName,
+          name: fl.name,
+          contact: fl.contact,
+          estimateSummary: fl.estimateSummary,
+          note: fl.note,
+          source: "fb_comment",
+          status: "new",
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString()
+        };
+        db.leads.unshift(leadObj);
+        added.push(leadObj);
+      }
+
+      if (added.length > 0) {
+        saveDB(db);
+        broadcastEvent("leads_updated", { leads: db.leads });
+        if (db.settings.line?.enabled) {
+          const msg = [
+            `💬 [พบคอมเมนต์ลูกค้าสนใจใหม่ ${added.length} ราย — ${brand.brandName}]`,
+            `━━━━━━━━━━━━━━━━━━`,
+            ...added.slice(0, 5).map((a, i) => `${i + 1}. 👤 ${a.name}\n   ${a.estimateSummary}\n   ${a.note}`),
+            `━━━━━━━━━━━━━━━━━━`,
+            `⚡ รีบทัก Inbox ปิดการขายได้เลยครับ!`
+          ].join("\n");
+          pushLineNotificationAndLog({
+            campaign: null,
+            titleSuffix: `💬 พบคอมเมนต์สนใจ ${added.length} ราย (${brand.brandName})`,
+            messageText: msg
+          }).catch(() => {});
+        }
+      }
+
+      return sendJSON(res, 200, {
+        ok: true,
+        scannedPosts: scanRes.scannedPosts,
+        newLeadsCount: added.length,
+        added,
+        leads: db.leads
+      });
+    }
+
+    // 0.10 ส่งรายงานแจ้งเตือนติดตามลูกค้า (CRM Follow-Up วันที่ 1 / 3 / 7) เข้า LINE OA
+    if (pathname === "/api/leads/send-followup" && req.method === "POST") {
+      const reportText = buildCrmFollowUpLineReport(db.leads || [], db.brandProfiles || []);
+      const lineRes = await pushLineNotificationAndLog({
+        campaign: null,
+        titleSuffix: "🔔 รายงาน CRM ติดตามลูกค้า (Follow-Up)",
+        messageText: reportText
+      });
+      return sendJSON(res, 200, { ok: true, reportText, lineRes });
+    }
+
     // 1. ดึงข้อมูลเริ่มต้นทั้งหมดของระบบ
     if (pathname === "/api/state" && req.method === "GET") {
       return sendJSON(res, 200, {
@@ -799,7 +1011,8 @@ const server = http.createServer(async (req, res) => {
         agents: db.agents,
         campaigns: db.campaigns,
         lineLogs: db.lineLogs,
-        publishLogs: db.publishLogs || []
+        publishLogs: db.publishLogs || [],
+        leads: db.leads || []
       });
     }
 
@@ -2185,6 +2398,17 @@ async function triggerDailyAutopilotRun(options = {}) {
     } else {
       executeCampaignPipeline(campaign.id);
     }
+  }
+
+  // ส่งแจ้งเตือนติดตามลูกค้า CRM ค้างในระบบ (ถ้ามี) ควบคู่รอบรันประจำวัน
+  const activePendingLeads = (db.leads || []).filter((l) => l.status !== "won" && l.status !== "lost");
+  if (activePendingLeads.length > 0 && db.settings.line?.enabled) {
+    const crmMsg = buildCrmFollowUpLineReport(db.leads, db.brandProfiles);
+    pushLineNotificationAndLog({
+      campaign: null,
+      titleSuffix: `🔔 แจ้งเตือนตามลูกค้า CRM (${activePendingLeads.length} ราย)`,
+      messageText: crmMsg
+    }).catch(() => {});
   }
 
   return { campaigns: createdCampaigns };

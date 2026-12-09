@@ -30,6 +30,14 @@
           </div>
         </button>
 
+        <button class="nav-item" data-tab="growth" onclick="switchMainTab('growth'); loadGrowthHub();">
+          <span class="nav-icon">💎</span>
+          <div class="nav-text">
+            <strong>ศูนย์หาลูกค้า & CRM</strong>
+            <small>ดักเบอร์ • สคริปต์ • ยิงแอด • ตามงาน</small>
+          </div>
+        </button>
+
         <button class="nav-item" data-tab="channels" onclick="switchMainTab('channels')">
           <span class="nav-icon">🌐</span>
           <div class="nav-text">
@@ -692,6 +700,99 @@
             </div>
             <div id="lineLogsContainer" class="line-logs-container">
               <!-- Rendered by JS -->
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= TAB 7: GROWTH HUB (LEAD MAGNET, CRM, SALES SCRIPTS, META ADS, GEMINI) ================= -->
+      <section id="tab-growth" class="tab-panel">
+        <!-- 1. Lead Magnet Links Bar -->
+        <div class="card" style="margin-bottom:16px; border:1px solid rgba(16,185,129,0.35); background:linear-gradient(135deg, rgba(15,23,42,0.95), rgba(6,78,59,0.22));">
+          <div class="card-header" style="margin-bottom:12px;">
+            <div>
+              <h3 style="margin:0; font-size:16.5px; color:#6ee7b7;">🧮 1. หน้าเว็บดักเบอร์ลูกค้า (คำนวณราคา / เช็กสินเชื่อ / เลือกไซส์เตียง 30 วิ)</h3>
+              <small style="color:#94a3b8;">ระบบแนบลิงก์นี้ท้ายทุกโพสต์ให้อัตโนมัติ เมื่อลูกค้ากรอกเบอร์จะเด้งแจ้งเตือนเข้า LINE + บันทึกลง CRM ทันที!</small>
+            </div>
+            <button type="button" class="btn-secondary btn-sm" onclick="loadGrowthHub()">🔄 รีเฟรชข้อมูล</button>
+          </div>
+          <div id="growthLeadMagnetList" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:10px;">
+            <!-- Rendered by JS -->
+          </div>
+        </div>
+
+        <!-- 2. CRM Lead Pipeline + Comment Scanner -->
+        <div class="card" style="margin-bottom:16px; border:1px solid rgba(99,102,241,0.35);">
+          <div class="card-header" style="margin-bottom:12px; flex-wrap:wrap; gap:10px;">
+            <div>
+              <h3 style="margin:0; font-size:16.5px; color:#f8fafc;">📋 2. ตาราง CRM ลูกค้า & ดักคอมเมนต์ Facebook อัตโนมัติ</h3>
+              <small style="color:#94a3b8;">เก็บรายชื่อลูกค้าจากฟอร์มคำนวณราคา / คอมเมนต์สนใจ พร้อมแจ้งเตือนติดตามงานวันที่ 1, 3, 7 เข้า LINE</small>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button type="button" id="btnScanFbComments" class="btn-primary btn-sm" style="background:linear-gradient(135deg,#3b82f6,#2563eb); border:none;" onclick="handleScanFacebookComments(false)">
+                💬 สแกนคอมเมนต์หาลูกค้าสนใจ
+              </button>
+              <button type="button" class="btn-secondary btn-sm" onclick="handleScanFacebookComments(true)">
+                ⚡ สแกน + ตอบคอมเมนต์อัตโนมัติ
+              </button>
+              <button type="button" class="btn-secondary btn-sm" style="border-color:rgba(16,185,129,0.5); color:#6ee7b7;" onclick="handleSendCrmFollowUpToLine()">
+                🔔 ส่งเตือนตามลูกค้าเข้า LINE
+              </button>
+            </div>
+          </div>
+
+          <!-- Quick Add Lead Inline Form -->
+          <form id="quickAddLeadForm" onsubmit="handleQuickAddLead(event)" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:8px; margin-bottom:14px; background:rgba(15,23,42,0.65); padding:10px 12px; border-radius:10px; border:1px solid rgba(255,255,255,0.08);">
+            <input type="text" id="crmNewName" required placeholder="ชื่อลูกค้า (เช่น คุณเอ)" style="padding:8px 10px; border-radius:8px; background:#0f172a; border:1px solid rgba(255,255,255,0.14); color:#f8fafc; font-size:13px;" />
+            <input type="text" id="crmNewContact" required placeholder="เบอร์โทร / LINE ID" style="padding:8px 10px; border-radius:8px; background:#0f172a; border:1px solid rgba(255,255,255,0.14); color:#f8fafc; font-size:13px;" />
+            <input type="text" id="crmNewNote" placeholder="ความสนใจ / งบประมาณ" style="padding:8px 10px; border-radius:8px; background:#0f172a; border:1px solid rgba(255,255,255,0.14); color:#f8fafc; font-size:13px;" />
+            <button type="submit" class="btn-primary btn-sm" style="border-radius:8px;">+ เพิ่มลูกค้าเข้า CRM</button>
+          </form>
+
+          <div id="crmLeadsContainer" style="display:flex; flex-direction:column; gap:8px;">
+            <!-- Rendered by JS -->
+          </div>
+        </div>
+
+        <!-- 3 & 4 Grid: Sales Closer Scripts + Meta Ads Blueprint -->
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(340px, 1fr)); gap:16px; margin-bottom:16px;">
+          <!-- 3. Sales Closer Kit -->
+          <div class="card" style="border:1px solid rgba(245,158,11,0.35);">
+            <div class="card-header" style="margin-bottom:12px;">
+              <div>
+                <h3 id="salesKitTitle" style="margin:0; font-size:15.5px; color:#fcd34d;">💬 3. คลังสคริปต์ปิดการขาย & ตอบข้อโต้แย้ง (1-Click Copy)</h3>
+                <small style="color:#94a3b8;">ปรับอัตโนมัติตามเพจที่กำลังเลือกอยู่ด้านบน</small>
+              </div>
+            </div>
+            <div id="salesScriptsContainer" style="display:flex; flex-direction:column; gap:10px;">
+              <!-- Rendered by JS -->
+            </div>
+          </div>
+
+          <!-- 4. Meta Ads Blueprint -->
+          <div class="card" style="border:1px solid rgba(14,165,233,0.35);">
+            <div class="card-header" style="margin-bottom:12px;">
+              <div>
+                <h3 style="margin:0; font-size:15.5px; color:#7dd3fc;">🎯 4. สูตรยิงแอดงบประหยัด 100–300 บ./วัน (Meta Ads Blueprint)</h3>
+                <small style="color:#94a3b8;">ก๊อป Interest + แคปชัน A/B Test ไปตั้งค่าใน Ads Manager ได้เลย</small>
+              </div>
+            </div>
+            <div id="metaAdsBlueprintContainer" style="font-size:13px; color:#e2e8f0; line-height:1.6;">
+              <!-- Rendered by JS -->
+            </div>
+          </div>
+        </div>
+
+        <!-- 5. Real AI Brain (Google Gemini Free Tier Card) -->
+        <div class="card" style="border:1px solid rgba(168,85,247,0.35); background:rgba(88,28,135,0.12);">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+            <div>
+              <h3 style="margin:0 0 4px; font-size:15.5px; color:#d8b4fe;">🧠 5. เชื่อมสมอง AI จริง (Google Gemini ฟรี!) — คิดแคปชันสดใหม่ไม่ซ้ำทั้งปี</h3>
+              <p id="growthGeminiStatusText" style="margin:0; font-size:13px; color:#cbd5e1;">ตรวจสอบสถานะ API...</p>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <a href="https://aistudio.google.com/apikey" target="_blank" class="btn-primary btn-sm" style="text-decoration:none; background:linear-gradient(135deg,#8b5cf6,#6366f1); border:none;">🔑 ขอ Gemini API Key ฟรี</a>
+              <button type="button" class="btn-secondary btn-sm" onclick="switchMainTab('settings')">⚙️ ไปหน้าวาง API Key</button>
             </div>
           </div>
         </div>

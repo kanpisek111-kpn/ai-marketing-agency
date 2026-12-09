@@ -100,6 +100,7 @@ async function loadInitialState() {
     appState.campaigns = data.campaigns || [];
     appState.lineLogs = data.lineLogs || [];
     appState.publishLogs = data.publishLogs || [];
+    appState.leads = data.leads || [];
 
     if (appState.campaigns.length > 0 && !appState.currentCampaignId) {
       appState.currentCampaignId = appState.campaigns[0].id;
@@ -169,6 +170,13 @@ function connectSSE() {
         renderProjectSwitcherBar();
         renderEasyAutoControls();
       }
+      if (msg.type === "leads_updated" && msg.payload?.leads) {
+        appState.leads = msg.payload.leads;
+        renderCrmLeads();
+        if (msg.payload?.newLead) {
+          showToast(`🔥 ลูกค้าใหม่เข้าแล้ว: ${msg.payload.newLead.name} (${msg.payload.newLead.contact})`);
+        }
+      }
 
       if (msg.type === "line_log_added" && msg.payload?.lineLogs) {
         appState.lineLogs = msg.payload.lineLogs;
@@ -236,6 +244,7 @@ function renderAll() {
   safeRun("renderAgentStudio", renderAgentStudio);
   safeRun("renderLineSettingsAndLogs", renderLineSettingsAndLogs);
   safeRun("renderLLMSettings", renderLLMSettings);
+  safeRun("loadGrowthHub", loadGrowthHub);
 }
 
 async function handleSendStatusReportToLine() {
@@ -3300,5 +3309,311 @@ async function handleDeepAnalyzeCurrentPage(sendToLine = true) {
       btn.disabled = false;
       btn.innerHTML = "<span>🔍 วิเคราะห์ตลาด+คู่แข่ง & แผน 7 วัน</span>";
     }
+  }
+}
+
+// ==========================================
+// 💎 GROWTH HUB (Lead Magnets, CRM, Sales Scripts, Meta Ads, Gemini Brain)
+// ==========================================
+let latestGrowthKit = null;
+
+async function loadGrowthHub() {
+  try {
+    const brandId = appState.settings?.activeBrandId || "";
+    const res = await fetch(`/api/growth/kit?brandId=${encodeURIComponent(brandId)}`);
+    if (!res.ok) return;
+    const data = await res.json();
+    latestGrowthKit = data;
+    if (Array.isArray(data.leads)) {
+      appState.leads = data.leads;
+    }
+    renderGrowthLeadMagnets(data);
+    renderCrmLeads();
+    renderSalesScripts(data.salesKit);
+    renderMetaAdsBlueprint(data.adsBlueprint);
+    renderGrowthGeminiStatus(data.aiBrainStatus);
+  } catch (err) {
+    console.warn("loadGrowthHub error:", err.message);
+  }
+}
+
+function copyGrowthText(text, successMsg = "คัดลอกข้อความเรียบร้อยแล้ว!") {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(() => showToast("📋 " + successMsg)).catch(() => {
+      prompt("คัดลอกข้อความด้านล่าง:", text);
+    });
+  } else {
+    prompt("คัดลอกข้อความด้านล่าง:", text);
+  }
+}
+
+function renderGrowthLeadMagnets(data) {
+  const container = document.getElementById("growthLeadMagnetList");
+  if (!container || !data) return;
+  const links = data.allLeadMagnetLinks || [];
+  container.innerHTML = links
+    .map((item) => {
+      const isActive = item.brandId === appState.settings?.activeBrandId;
+      const safeUrl = escapeHtml(item.url);
+      return `
+        <div style="background:rgba(15,23,42,0.85); border:1px solid ${isActive ? "rgba(16,185,129,0.6)" : "rgba(255,255,255,0.1)"}; border-radius:12px; padding:12px 14px; display:flex; flex-direction:column; gap:8px;">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
+            <strong style="font-size:13px; color:#f8fafc;">${item.icon} ${escapeHtml(item.brandName)}</strong>
+            ${isActive ? `<span style="font-size:10px; background:#10b981; color:#022c22; padding:2px 7px; border-radius:99px; font-weight:700;">เพจที่เลือก</span>` : ""}
+          </div>
+          <div style="font-size:11.5px; color:#38bdf8; word-break:break-all; background:rgba(30,41,59,0.7); padding:6px 8px; border-radius:7px;">${safeUrl}</div>
+          <div style="display:flex; gap:8px;">
+            <button type="button" class="btn-primary btn-sm" style="flex:1; border-radius:8px;" onclick="copyGrowthText('${item.url.replace(/'/g, "\\'")}', 'คัดลอกลิงก์หน้าคำนวณราคาแล้ว!')">📋 คัดลอกลิงก์</button>
+            <a href="${safeUrl}" target="_blank" class="btn-secondary btn-sm" style="flex:1; text-align:center; text-decoration:none; border-radius:8px;">🚀 เปิดลองเล่นจริง</a>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+}
+
+function renderCrmLeads() {
+  const container = document.getElementById("crmLeadsContainer");
+  if (!container) return;
+  const leads = appState.leads || [];
+  if (leads.length === 0) {
+    container.innerHTML = `<div style="padding:18px; text-align:center; color:#94a3b8; font-size:13px; background:rgba(15,23,42,0.5); border-radius:10px; border:1px dashed rgba(255,255,255,0.12);">ยังไม่มีรายชื่อลูกค้าใน CRM — กดเปิดลองกรอกหน้าคำนวณราคาด้านบน หรือกด "💬 สแกนคอมเมนต์หาลูกค้าสนใจ" ได้เลยครับ!</div>`;
+    return;
+  }
+
+  const statusLabels = {
+    new: { label: "🔥 ทักใหม่", color: "#fbbf24" },
+    contacted: { label: "📞 คุยแล้ว/นัดวัด", color: "#38bdf8" },
+    quoted: { label: "📄 ส่งใบเสนอราคา", color: "#a78bfa" },
+    won: { label: "🎉 ปิดการขายแล้ว", color: "#34d399" },
+    lost: { label: "⏸️ พักไว้", color: "#94a3b8" }
+  };
+
+  container.innerHTML = leads
+    .map((l) => {
+      const st = statusLabels[l.status] || statusLabels.new;
+      const dateStr = l.createdAt ? new Date(l.createdAt).toLocaleString("th-TH", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+      const followUpScript = (latestGrowthKit?.salesKit?.scripts || []).slice(-1)[0]?.text || `สวัสดีครับคุณ ${l.name} แวะมาสอบถามเพิ่มเติมครับ`;
+      return `
+        <div style="background:rgba(15,23,42,0.8); border:1px solid rgba(255,255,255,0.09); border-left:4px solid ${st.color}; border-radius:10px; padding:12px 14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <div style="flex:1; min-width:220px;">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <strong style="color:#f8fafc; font-size:14px;">👤 ${escapeHtml(l.name)}</strong>
+              <span style="color:#6ee7b7; font-size:13px; font-weight:600;">📞 ${escapeHtml(l.contact)}</span>
+              <span style="font-size:11px; color:#94a3b8; background:rgba(255,255,255,0.06); padding:2px 7px; border-radius:99px;">${escapeHtml(l.brandName || "-")}</span>
+              <span style="font-size:11px; color:#64748b;">🕒 ${dateStr}</span>
+            </div>
+            ${l.estimateSummary ? `<div style="font-size:12.5px; color:#cbd5e1; margin-top:4px;">🧮 ${escapeHtml(l.estimateSummary)}</div>` : ""}
+            ${l.note ? `<div style="font-size:12px; color:#94a3b8; margin-top:2px;">📝 ${escapeHtml(l.note)}</div>` : ""}
+          </div>
+          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+            <select onchange="handleUpdateLeadStatus('${l.id}', this.value)" style="background:#1e293b; color:${st.color}; border:1px solid rgba(255,255,255,0.16); border-radius:8px; padding:5px 8px; font-size:12px; font-family:inherit; font-weight:600;">
+              <option value="new" ${l.status === "new" ? "selected" : ""}>🔥 ทักใหม่</option>
+              <option value="contacted" ${l.status === "contacted" ? "selected" : ""}>📞 คุยแล้ว/นัดวัด</option>
+              <option value="quoted" ${l.status === "quoted" ? "selected" : ""}>📄 ส่งใบเสนอราคา</option>
+              <option value="won" ${l.status === "won" ? "selected" : ""}>🎉 ปิดการขายแล้ว</option>
+              <option value="lost" ${l.status === "lost" ? "selected" : ""}>⏸️ พักไว้</option>
+            </select>
+            <button type="button" class="btn-secondary btn-sm" onclick="copyGrowthText(${JSON.stringify(followUpScript).replace(/"/g, "&quot;")}, 'คัดลอกข้อความทักตามลูกค้าแล้ว!')">📋 ก๊อปข้อความทักตาม</button>
+            <button type="button" class="btn-secondary btn-sm" style="color:#fca5a5;" onclick="handleDeleteLead('${l.id}')">🗑️</button>
+          </div>
+        </div>
+      `;
+    })
+    .join("");
+}
+
+function renderSalesScripts(kit) {
+  const titleEl = document.getElementById("salesKitTitle");
+  const container = document.getElementById("salesScriptsContainer");
+  if (!container || !kit) return;
+  if (titleEl) titleEl.textContent = `💬 3. ${kit.title || "คลังสคริปต์ปิดการขาย"}`;
+  container.innerHTML = (kit.scripts || [])
+    .map(
+      (s, idx) => `
+      <div style="background:rgba(15,23,42,0.75); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:11px 13px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
+          <div>
+            <strong style="color:#fcd34d; font-size:12.5px;">${escapeHtml(s.tag)}</strong>
+            <div style="font-size:11px; color:#94a3b8;">ใช้เมื่อ: ${escapeHtml(s.trigger)}</div>
+          </div>
+          <button type="button" class="btn-primary btn-sm" style="border-radius:8px; white-space:nowrap;" onclick="copyGrowthText(latestGrowthKit.salesKit.scripts[${idx}].text, 'คัดลอกสคริปต์ปิดการขายแล้ว!')">📋 คัดลอก</button>
+        </div>
+        <div style="font-size:12px; color:#e2e8f0; white-space:pre-line; background:rgba(30,41,59,0.6); padding:8px 10px; border-radius:8px; line-height:1.55;">${escapeHtml(s.text)}</div>
+      </div>
+    `
+    )
+    .join("");
+}
+
+function renderMetaAdsBlueprint(bp) {
+  const container = document.getElementById("metaAdsBlueprintContainer");
+  if (!container || !bp) return;
+  const interestsText = (bp.interests || []).join(", ");
+  container.innerHTML = `
+    <div style="background:rgba(14,165,233,0.08); border:1px solid rgba(56,189,248,0.25); border-radius:10px; padding:11px 13px; margin-bottom:10px;">
+      <div><strong>💰 งบแนะนำ:</strong> ${escapeHtml(bp.dailyBudget)}</div>
+      <div><strong>🎯 วัตถุประสงค์:</strong> ${escapeHtml(bp.objective)}</div>
+      <div><strong>📍 พื้นที่:</strong> ${escapeHtml(bp.location)} | <strong>อายุ:</strong> ${escapeHtml(bp.ageGender)}</div>
+      <div style="margin-top:6px;">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong style="color:#7dd3fc;">🔍 กลุ่มเป้าหมาย (Interests):</strong>
+          <button type="button" class="btn-secondary btn-sm" onclick="copyGrowthText(${JSON.stringify(interestsText).replace(/"/g, "&quot;")}, 'คัดลอกกลุ่มเป้าหมาย Interests แล้ว!')">📋 ก๊อป Interests</button>
+        </div>
+        <ul style="margin:4px 0 0; padding-left:18px; font-size:12px; color:#cbd5e1;">
+          ${(bp.interests || []).map((i) => `<li>${escapeHtml(i)}</li>`).join("")}
+        </ul>
+      </div>
+    </div>
+
+    <div style="font-weight:700; color:#7dd3fc; margin-bottom:6px;">🧪 แคปชันยิงแอด A/B Test (3 เวอร์ชัน):</div>
+    <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:10px;">
+      ${(bp.abTests || [])
+        .map(
+          (ab, idx) => `
+        <div style="background:rgba(15,23,42,0.75); border:1px solid rgba(255,255,255,0.08); border-radius:9px; padding:9px 11px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
+            <strong style="color:#bae6fd; font-size:12px;">${escapeHtml(ab.version)}</strong>
+            <button type="button" class="btn-secondary btn-sm" onclick="copyGrowthText(latestGrowthKit.adsBlueprint.abTests[${idx}].hook + '\\n👉 ' + latestGrowthKit.adsBlueprint.abTests[${idx}].cta, 'คัดลอกข้อความแอดแล้ว!')">📋 ก๊อปแอด</button>
+          </div>
+          <div style="font-size:12px; color:#f8fafc;"><strong>Hook:</strong> ${escapeHtml(ab.hook)}</div>
+          <div style="font-size:11.5px; color:#94a3b8;"><strong>ภาพ/คลิป:</strong> ${escapeHtml(ab.visual)} | <strong>ปุ่ม:</strong> ${escapeHtml(ab.cta)}</div>
+        </div>
+      `
+        )
+        .join("")}
+    </div>
+
+    <div style="background:rgba(16,185,129,0.08); border:1px solid rgba(16,185,129,0.25); border-radius:9px; padding:9px 11px; font-size:12px;">
+      <strong style="color:#6ee7b7;">📏 เกณฑ์ตัดสินใจ (ปิดแอดแพง / อัดงบแอดชนะ):</strong>
+      <ul style="margin:4px 0 0; padding-left:16px; list-style:none;">
+        ${(bp.decisionRules || []).map((r) => `<li>${escapeHtml(r)}</li>`).join("")}
+      </ul>
+    </div>
+  `;
+}
+
+function renderGrowthGeminiStatus(status) {
+  const el = document.getElementById("growthGeminiStatusText");
+  if (!el || !status) return;
+  if (status.hasGeminiKey && status.activeProvider === "gemini") {
+    el.innerHTML = `<span style="color:#6ee7b7; font-weight:600;">🟢 เชื่อมต่อ Google Gemini API เรียบร้อยแล้ว!</span> ทีม AI ทั้ง 7 แผนกกำลังใช้สมอง AI จริงสร้างแคปชันสดใหม่ทุกวัน`;
+  } else {
+    el.innerHTML = `<span style="color:#fcd34d; font-weight:600;">⚡ ตอนนี้ใช้ Smart Simulator</span> — ขอ <strong>Gemini API Key ฟรี</strong> แล้วใส่ใน Render Environment ชื่อ <code>GEMINI_API_KEY</code> (หรือวางในหน้าตั้งค่า AI) ระบบจะอัปเกรดเป็นสมอง AI จริงทันที!`;
+  }
+}
+
+async function handleQuickAddLead(e) {
+  e.preventDefault();
+  const activeBrand = getActiveBrandProfile() || {};
+  const name = document.getElementById("crmNewName").value.trim();
+  const contact = document.getElementById("crmNewContact").value.trim();
+  const note = document.getElementById("crmNewNote").value.trim();
+  if (!name || !contact) return;
+
+  try {
+    const res = await fetch("/api/leads/submit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        brandId: activeBrand.id,
+        brandName: activeBrand.brandName,
+        name,
+        contact,
+        note,
+        source: "manual_crm"
+      })
+    });
+    const data = await res.json();
+    if (data.leads) {
+      appState.leads = data.leads;
+      renderCrmLeads();
+      document.getElementById("crmNewName").value = "";
+      document.getElementById("crmNewContact").value = "";
+      document.getElementById("crmNewNote").value = "";
+      showToast("✅ บันทึกลูกค้าเข้า CRM และส่งแจ้งเตือนเข้า LINE เรียบร้อย!");
+    }
+  } catch (err) {
+    showToast("❌ เพิ่มลูกค้าไม่สำเร็จ: " + err.message);
+  }
+}
+
+async function handleUpdateLeadStatus(leadId, status) {
+  try {
+    const res = await fetch("/api/leads/update", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ leadId, status })
+    });
+    const data = await res.json();
+    if (data.leads) {
+      appState.leads = data.leads;
+      renderCrmLeads();
+      showToast(status === "won" ? "🎉 ยินดีด้วย! อัปเดตปิดการขายสำเร็จแล้ว!" : "✅ อัปเดตสถานะลูกค้าเรียบร้อย");
+    }
+  } catch (err) {
+    showToast("❌ อัปเดตสถานะไม่สำเร็จ: " + err.message);
+  }
+}
+
+async function handleDeleteLead(leadId) {
+  if (!confirm("ต้องการลบรายชื่อลูกค้านี้ออกจาก CRM ใช่ไหมครับ?")) return;
+  try {
+    const res = await fetch("/api/leads/update", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "delete", leadId })
+    });
+    const data = await res.json();
+    if (data.leads) {
+      appState.leads = data.leads;
+      renderCrmLeads();
+      showToast("🗑️ ลบรายชื่อลูกค้าออกจาก CRM แล้ว");
+    }
+  } catch (err) {
+    showToast("❌ ลบไม่สำเร็จ: " + err.message);
+  }
+}
+
+async function handleScanFacebookComments(autoReply = false) {
+  const btn = document.getElementById("btnScanFbComments");
+  if (btn) btn.disabled = true;
+  showToast(autoReply ? "⚡ กำลังสแกนคอมเมนต์สนใจและตอบกลับอัตโนมัติ..." : "💬 กำลังสแกนคอมเมนต์หาลูกค้าสนใจบนเพจ Facebook...");
+  try {
+    const res = await fetch("/api/leads/scan-comments", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        brandId: appState.settings.activeBrandId,
+        autoReply
+      })
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) throw new Error(data.error || "สแกนคอมเมนต์ไม่สำเร็จ");
+    if (data.leads) {
+      appState.leads = data.leads;
+      renderCrmLeads();
+    }
+    showToast(
+      data.newLeadsCount > 0
+        ? `🔥 พบคอมเมนต์ลูกค้าสนใจใหม่ ${data.newLeadsCount} ราย! เก็บเข้า CRM และแจ้ง LINE แล้ว`
+        : `✅ สแกน ${data.scannedPosts || 0} โพสต์ล่าสุดแล้ว ยังไม่มีคอมเมนต์สนใจใหม่`
+    );
+  } catch (err) {
+    showToast("⚠️ " + err.message);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function handleSendCrmFollowUpToLine() {
+  showToast("🔔 กำลังส่งรายการติดตามลูกค้า CRM เข้า LINE OA...");
+  try {
+    const res = await fetch("/api/leads/send-followup", { method: "POST" });
+    const data = await res.json();
+    if (!res.ok || data.error) throw new Error(data.error || "ส่งแจ้งเตือนไม่สำเร็จ");
+    showToast("✅ ส่งรายงานแจ้งเตือนติดตามลูกค้าเข้า LINE OA เรียบร้อยแล้ว!");
+  } catch (err) {
+    showToast("❌ " + err.message);
   }
 }

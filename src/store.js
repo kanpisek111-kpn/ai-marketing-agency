@@ -123,7 +123,8 @@ function getInitialDB() {
     agents: DEFAULT_AGENTS,
     campaigns: [],
     lineLogs: [],
-    publishLogs: []
+    publishLogs: [],
+    leads: []
   };
 }
 
@@ -181,6 +182,21 @@ function ensureDB() {
     if (!parsed.campaigns) parsed.campaigns = [];
     if (!parsed.lineLogs) parsed.lineLogs = [];
     if (!parsed.publishLogs) parsed.publishLogs = [];
+    if (!parsed.leads) parsed.leads = [];
+    // เชื่อม API Key อัตโนมัติจาก Environment Variables (Render) เพื่อให้ใช้สมอง AI จริงได้ทันทีไม่หายตอนรีสตาร์ต
+    if (!parsed.settings.apiKeys) parsed.settings.apiKeys = { gemini: "", openai: "", claude: "" };
+    if (process.env.GEMINI_API_KEY && !parsed.settings.apiKeys.gemini) {
+      parsed.settings.apiKeys.gemini = process.env.GEMINI_API_KEY.trim();
+      if (!parsed.settings.activeProvider || parsed.settings.activeProvider === "simulation") {
+        parsed.settings.activeProvider = "gemini";
+      }
+    }
+    if (process.env.OPENAI_API_KEY && !parsed.settings.apiKeys.openai) {
+      parsed.settings.apiKeys.openai = process.env.OPENAI_API_KEY.trim();
+    }
+    if (process.env.CLAUDE_API_KEY && !parsed.settings.apiKeys.claude) {
+      parsed.settings.apiKeys.claude = process.env.CLAUDE_API_KEY.trim();
+    }
     return parsed;
   } catch (err) {
     const initial = fs.existsSync(SEED_DB_PATH)

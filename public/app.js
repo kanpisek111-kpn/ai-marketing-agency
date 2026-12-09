@@ -214,14 +214,22 @@ function getCurrentCampaign() {
 }
 
 function renderAll() {
-  renderProjectSwitcherBar();
-  renderHeaderBadges();
-  renderSidebarHistory();
-  renderCampaignViews();
-  renderBrandChannelsAndPublishLogs();
-  renderAgentStudio();
-  renderLineSettingsAndLogs();
-  renderLLMSettings();
+  const safeRun = (name, fn) => {
+    try {
+      fn();
+    } catch (e) {
+      console.error(`[UI Render Warning] ${name}:`, e);
+    }
+  };
+  safeRun("renderProjectSwitcherBar", renderProjectSwitcherBar);
+  safeRun("renderHeaderBadges", renderHeaderBadges);
+  safeRun("renderEasyAutoControls", renderEasyAutoControls);
+  safeRun("renderSidebarHistory", renderSidebarHistory);
+  safeRun("renderCampaignViews", renderCampaignViews);
+  safeRun("renderBrandChannelsAndPublishLogs", renderBrandChannelsAndPublishLogs);
+  safeRun("renderAgentStudio", renderAgentStudio);
+  safeRun("renderLineSettingsAndLogs", renderLineSettingsAndLogs);
+  safeRun("renderLLMSettings", renderLLMSettings);
 }
 
 async function handleSendStatusReportToLine() {
@@ -366,8 +374,10 @@ function renderHeaderBadges() {
   const activeProv = appState.settings.activeProvider || "simulation";
   const label = providerMap[activeProv] || activeProv;
 
-  document.getElementById("activeProviderLabel").textContent = label;
-  document.getElementById("sidebarProviderBadge").textContent = label;
+  const activeProvEl = document.getElementById("activeProviderLabel");
+  if (activeProvEl) activeProvEl.textContent = label;
+  const sidebarProvEl = document.getElementById("sidebarProviderBadge");
+  if (sidebarProvEl) sidebarProvEl.textContent = label;
 
   const activeBrand = getActiveBrandProfile();
   const brandLabelEl = document.getElementById("activeBrandHeaderLabel");
@@ -377,10 +387,12 @@ function renderHeaderBadges() {
 
   const lineToken = appState.settings.line?.channelAccessToken;
   const lineStatusEl = document.getElementById("lineStatusLabel");
-  if (lineToken && lineToken.trim().length > 0) {
-    lineStatusEl.textContent = "เชื่อมต่อ LINE OA แล้ว";
-  } else {
-    lineStatusEl.textContent = "โหมดบันทึก Log / พร้อมเชื่อม";
+  if (lineStatusEl) {
+    if (lineToken && lineToken.trim().length > 0) {
+      lineStatusEl.textContent = "เชื่อมต่อ LINE OA แล้ว";
+    } else {
+      lineStatusEl.textContent = "โหมดบันทึก Log / พร้อมเชื่อม";
+    }
   }
 }
 

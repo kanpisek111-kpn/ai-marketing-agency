@@ -64,36 +64,6 @@ const DEFAULT_BRAND_PROFILES = [
     fbPageAccessToken: ""
   },
   {
-    id: "brand_fb_101125258093341",
-    brandName: "AIR WASH บริการล้างติดตั้งแอร์ทั่วลำพูน",
-    icon: "❄️",
-    color: "#06b6d4",
-    productDefault: "AIR WASH บริการล้างแอร์ ติดตั้งแอร์ ลำพูน",
-    goalDefault: "ลูกค้าจองคิวล้าง/ติดตั้งแอร์ 50 คิวต่อเดือน",
-    targetAudienceDefault: "เจ้าของบ้าน หอพัก ร้านค้า ในจังหวัดลำพูน",
-    budgetDefault: "1000",
-    commandDefault: "บริการล้างแอร์ ติดตั้งแอร์ ซ่อมแอร์ทั่วลำพูน แอร์เย็นฉ่ำ สะอาด ประหยัดไฟ บริการไว ราคาถูก",
-    fbUrl: "https://www.facebook.com/101125258093341",
-    lineUrl: "https://manager.line.biz/account/@742srmne",
-    contactPhone: "088-7888-446",
-    fbPageId: "101125258093341",
-    fbPageAccessToken: ""
-  },
-  {
-    id: "brand_fb_895532130501923",
-    brandName: "Ave'Bag Shop",
-    icon: "👜",
-    color: "#ec4899",
-    productDefault: "กระเป๋าแฟชั่น Ave'Bag Shop",
-    goalDefault: "ยอดขาย 100 ใบต่อเดือน",
-    targetAudienceDefault: "ผู้หญิงวัยเรียนและวัยทำงานที่ชอบกระเป๋าสวยคุ้มราคา",
-    budgetDefault: "1000",
-    commandDefault: "กระเป๋าแฟชั่นดีไซน์สวย วัสดุเกรดพรีเมียม จุของได้เยอะ แมตช์ง่ายทุกลุค พร้อมส่งทั่วไทย",
-    fbUrl: "https://www.facebook.com/895532130501923",
-    fbPageId: "895532130501923",
-    fbPageAccessToken: ""
-  },
-  {
     "id": "brand_fb_61594349655124",
     "brandName": "บ้านรักน้องหมา",
     "icon": "🐶",
@@ -146,7 +116,7 @@ function getInitialDB() {
         enabled: true,
         dailyTime: "09:30",
         autoPostWithoutApproval: false,
-        runAllProjects: false
+        runAllProjects: true
       }
     },
     brandProfiles: DEFAULT_BRAND_PROFILES,
@@ -187,7 +157,7 @@ function ensureDB() {
         enabled: true,
         dailyTime: "09:30",
         autoPostWithoutApproval: false,
-        runAllProjects: false
+        runAllProjects: true
       };
     } else {
       if (parsed.settings.scheduler.enabled === undefined) parsed.settings.scheduler.enabled = true;
@@ -198,7 +168,14 @@ function ensureDB() {
     if (!parsed.brandProfiles || parsed.brandProfiles.length === 0) {
       parsed.brandProfiles = DEFAULT_BRAND_PROFILES;
     }
-    if (!parsed.settings.activeBrandId) {
+    parsed.brandProfiles = parsed.brandProfiles.map((b) => ({
+      ...b,
+      autoRunEnabled: b.autoRunEnabled !== false
+    }));
+    if (!Array.isArray(parsed.settings.ignoredFbPageIds)) {
+      parsed.settings.ignoredFbPageIds = ["101125258093341", "895532130501923"];
+    }
+    if (!parsed.settings.activeBrandId || !parsed.brandProfiles.some((b) => b.id === parsed.settings.activeBrandId)) {
       parsed.settings.activeBrandId = parsed.brandProfiles[0].id;
     }
     if (!parsed.campaigns) parsed.campaigns = [];

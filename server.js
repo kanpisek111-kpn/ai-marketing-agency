@@ -827,7 +827,8 @@ const server = http.createServer(async (req, res) => {
           contactPhone: body.profile.contactPhone || "",
           fbPageId: body.profile.fbPageId || "",
           fbPageAccessToken: body.profile.fbPageAccessToken || "",
-          automationWebhookUrl: body.profile.automationWebhookUrl || ""
+          automationWebhookUrl: body.profile.automationWebhookUrl || "",
+          autoRunEnabled: body.profile.autoRunEnabled !== false
         };
         db.brandProfiles.push(newProj);
         db.settings.activeBrandId = newProj.id;
@@ -872,15 +873,36 @@ const server = http.createServer(async (req, res) => {
         });
       }
 
+      if (body.action === "toggle_auto" && body.brandId) {
+        const target = db.brandProfiles.find((b) => b.id === body.brandId);
+        if (!target) return sendJSON(res, 404, { error: "ไม่พบโปรเจกต์เพจนี้" });
+        target.autoRunEnabled = body.autoRunEnabled !== undefined ? Boolean(body.autoRunEnabled) : !(target.autoRunEnabled !== false);
+        saveDB(db);
+        broadcastEvent("brands_updated", { brandProfiles: db.brandProfiles });
+        return sendJSON(res, 200, {
+          ok: true,
+          brand: target,
+          brandProfiles: db.brandProfiles
+        });
+      }
+
       if (body.action === "delete" && body.brandId) {
         if (db.brandProfiles.length <= 1) {
           return sendJSON(res, 400, { error: "ต้องมีโปรเจกต์เพจอย่างน้อย 1 รายการในระบบ" });
+        }
+        const toDelete = db.brandProfiles.find((b) => b.id === body.brandId);
+        if (toDelete?.fbPageId) {
+          if (!Array.isArray(db.settings.ignoredFbPageIds)) db.settings.ignoredFbPageIds = [];
+          if (!db.settings.ignoredFbPageIds.includes(String(toDelete.fbPageId))) {
+            db.settings.ignoredFbPageIds.push(String(toDelete.fbPageId));
+          }
         }
         db.brandProfiles = db.brandProfiles.filter((b) => b.id !== body.brandId);
         if (db.settings.activeBrandId === body.brandId) {
           db.settings.activeBrandId = db.brandProfiles[0].id;
         }
         saveDB(db);
+        broadcastEvent("brands_updated", { brandProfiles: db.brandProfiles });
         return sendJSON(res, 200, {
           ok: true,
           brandProfiles: db.brandProfiles,
@@ -975,8 +997,10 @@ const server = http.createServer(async (req, res) => {
             }
           }
 
-          // นำเข้าเพจอื่นๆ ทั้งหมดที่อยู่ในบัญชีมาสร้างเป็นโปรเจกต์แยกให้อัตโนมัติ
+          // อัปเดต Token ให้เพจที่มีอยู่ และข้ามเพจที่ผู้ใช้ลบออกไปแล้ว (ignoredFbPageIds)
+          const ignoredIds = Array.isArray(db.settings.ignoredFbPageIds) ? db.settings.ignoredFbPageIds.map(String) : [];
           for (const page of accData.data) {
+            if (ignoredIds.includes(String(page.id))) continue;
             const existing = db.brandProfiles.find(
               (b) => b.fbPageId === page.id || b.brandName === page.name
             );
@@ -2052,7 +2076,7 @@ async function triggerDailyAutopilotRun(options = {}) {
     const found = db.brandProfiles.find((b) => b.id === options.brandId);
     if (found) targetBrands = [found];
   } else if (runAllProjects) {
-    targetBrands = [...(db.brandProfiles || [])];
+    targetBrands = (db.brandProfiles || []).filter((b) => b.autoRunEnabled !== false);
   } else {
     const activeBrand =
       db.brandProfiles.find((b) => b.id === db.settings.activeBrandId) ||

@@ -149,7 +149,7 @@ function formatMultiProjectStatusMessage({ db, serverBaseUrl = "" }) {
       }
     }
     return [
-      `${idx + 1}. ${p.icon || "📁"} ${p.brandName}${isMain ? " (⭐ เพจหลัก)" : ""}`,
+      `${idx + 1}. ${p.icon || "📁"} ${p.brandName}${isMain ? " (⭐ เพจหลัก)" : ""} [${p.autoRunEnabled !== false ? "🟢 เปิด Auto" : "⏸️ ปิด Auto"}]`,
       `   • สถานะ: ${statusText}`,
       `   • แคมเปญล่าสุด: ${lastCamp?.brief?.autonomousAngle || lastCamp?.projectName || "พร้อมรันรอบถัดไป"}`,
       `   • ลิงก์เพจ: ${p.fbUrl || "https://www.facebook.com/" + (p.fbPageId || "-")}`

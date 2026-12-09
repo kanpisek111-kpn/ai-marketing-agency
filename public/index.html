@@ -185,12 +185,23 @@
             <div style="display:inline-flex; align-items:center; gap:6px;">
               <span style="font-size:12px; color:#94a3b8;">เพจที่รัน:</span>
               <select id="autoRunScopeSelect" onchange="handleSaveEasyAutoSettings()" style="background:rgba(15,23,42,0.85); color:#f8fafc; border:1px solid rgba(255,255,255,0.14); border-radius:8px; padding:6px 10px; font-size:12.5px; font-family:inherit; cursor:pointer;">
-                <option value="active">⭐ เฉพาะเพจที่เลือกอยู่</option>
-                <option value="all">🌐 รันทุกเพจที่มีทั้งหมด</option>
+                <option value="all">✅ เพจที่ติ๊กเปิด Auto ด้านล่าง</option>
+                <option value="active">⭐ เฉพาะเพจที่กำลังเปิดดู</option>
               </select>
             </div>
 
             <span id="autoRunLastInfo" style="margin-left:auto; font-size:12px; color:#94a3b8;">☁️ Cloud Auto-Wake 09:30 น. ทุกวัน</span>
+          </div>
+
+          <!-- Per-Page Auto-Run Selector Strip -->
+          <div style="margin-top:12px; padding-top:12px; border-top:1px dashed rgba(255,255,255,0.08);">
+            <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+              <span style="font-size:12px; font-weight:600; color:#cbd5e1;">🎛️ เลือกเพจที่จะให้รัน Auto (คลิกที่ชื่อเพจเพื่อ เปิด / ปิด แยกทีละเพจ):</span>
+              <span id="autoPagesCountBadge" style="font-size:11.5px; color:#6ee7b7; font-weight:600;"></span>
+            </div>
+            <div id="perPageAutoToggles" style="display:flex; flex-wrap:wrap; gap:8px;">
+              <!-- Rendered by JS -->
+            </div>
           </div>
 
           <!-- Deep Page Analysis Live Result Box -->

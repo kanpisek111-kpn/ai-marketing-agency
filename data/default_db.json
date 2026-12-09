@@ -26,8 +26,12 @@
       "enabled": true,
       "dailyTime": "09:30",
       "autoPostWithoutApproval": false,
-      "runAllProjects": false
-    }
+      "runAllProjects": true
+    },
+    "ignoredFbPageIds": [
+      "101125258093341",
+      "895532130501923"
+    ]
   },
   "agents": [
     {
@@ -1161,7 +1165,8 @@
       "igUrl": "",
       "websiteUrl": "",
       "shopUrl": "",
-      "automationWebhookUrl": "https://hook.eu1.make.com/djuy9w273t62th7e01uom2v2bb7smn0b"
+      "automationWebhookUrl": "https://hook.eu1.make.com/djuy9w273t62th7e01uom2v2bb7smn0b",
+      "autoRunEnabled": true
     },
     {
       "id": "brand_fb_101163072466099",
@@ -1177,7 +1182,8 @@
       "fbPageId": "101163072466099",
       "fbPageAccessToken": "EAAZC0hcsEbMUBS3lGLLkEukZAEbjUK0AcwFECYEkpjVyCC2LYbLIbYqurPWsrkrGPsVARbNyvSMrZCKOa067ZAtgFYbHWDEaji9uKeoYfCeAZB4TySlsYroIKXyACoIPAJ5tUS3JC08BvyA3cN4zFdWjnRvJFhV2kJD9mdhZC1ohCPI89gujJdAawHYNC6o8WnjMwhlOhbgO8WRFJu0dcQy8biqAwbKgmy9edqnSlkJzMP67iqHAenW3YvIQZDZD",
       "lineUrl": "https://manager.line.biz/account/@742srmne",
-      "contactPhone": "061-579-5630 (ออม)"
+      "contactPhone": "061-579-5630 (ออม)",
+      "autoRunEnabled": true
     },
     {
       "id": "brand_fb_101149255150165",
@@ -1193,39 +1199,8 @@
       "fbPageId": "101149255150165",
       "fbPageAccessToken": "EAAZC0hcsEbMUBS5wYVGHE65ZAEFVO7suSt1C7bNZCHV9AMuOKQbKHmNXOXClk2Gh9k8XP5Iv9YxPHsZAPb6byPatdyQXXdRLaqCb1CZBkIIF2wmqXLUkEfBnrwiI8xsDtHdwrXMvGxRnpmJ7KZB3Ci40ONXVpKqyfP6HzcH6Vuqk0Tf4fJO2gQvgNyNYAaMdZBT8Mqct1Adw27qy6X8omZBsQsDBSyVaXSeZB09RX37DZAwWGgmHfrr8ZALVyPtFgZDZD",
       "lineUrl": "https://manager.line.biz/account/@742srmne",
-      "contactPhone": "061-579-5630"
-    },
-    {
-      "id": "brand_fb_101125258093341",
-      "brandName": "AIR WASH บริการล้างติดตั้งแอร์ทั่วลำพูน บริการดีราคาถูก",
-      "icon": "📘",
-      "color": "#0ea5e9",
-      "productDefault": "AIR WASH บริการล้างติดตั้งแอร์ทั่วลำพูน บริการดีราคาถูก",
-      "goalDefault": "สร้างยอดขายและขยายฐานลูกค้าใหม่",
-      "targetAudienceDefault": "ลูกค้ากลุ่มเป้าหมายบนโลกออนไลน์",
-      "budgetDefault": "1000",
-      "commandDefault": "บริการล้างแอร์ ติดตั้งแอร์ ในพื้นที่ลำพูน เริ่มต้นที่ 500 บาท บริการดีราคาถูก โทร 063-446-8171 หรือทัก Inbox",
-      "fbUrl": "https://www.facebook.com/101125258093341",
-      "fbPageId": "101125258093341",
-      "fbPageAccessToken": "EAAZC0hcsEbMUBSZBsaKcTzB1DJ2PgMW72sL9TuYubXdDEZBm7wNTYv827QNq4toZAJuw946h4ZCGZBF0EVBi736FlF3MXFkogux67ayUVDwkzO7TlsKuwF9Y6e3UCLo4FyFiV1NGn66wmZBBK4SUoADfUZA6ltdBjaqzbqsq7lVpG8LQEIOQNCh8bFhtlgKSuXe0GoBCa5zGDgGS4159jwVZA7PRMNWZBT9ZCUVl2sdMiJWieelWZAMQMnIaiwPXMAZDZD",
-      "lineUrl": "https://manager.line.biz/account/@742srmne",
-      "contactPhone": "063-446-8171"
-    },
-    {
-      "id": "brand_fb_895532130501923",
-      "brandName": "Ave'Bag Shop",
-      "icon": "📘",
-      "color": "#0ea5e9",
-      "productDefault": "Ave'Bag Shop",
-      "goalDefault": "สร้างยอดขายและขยายฐานลูกค้าใหม่",
-      "targetAudienceDefault": "ลูกค้ากลุ่มเป้าหมายบนโลกออนไลน์",
-      "budgetDefault": "1000",
-      "commandDefault": "กระเป๋าแฟชั่นสวยๆ ดีไซน์พรีเมียม เริ่มต้น 180 บาท สนใจทักแชทหรือ Line: kanpisek",
-      "fbUrl": "https://www.facebook.com/895532130501923",
-      "fbPageId": "895532130501923",
-      "fbPageAccessToken": "EAAZC0hcsEbMUBSw4dl5S9TCkZCy1ngp3mFVjNeyGdVMzgPadR4t0cHRoE2ehaoUzIh8bhUZBZB7bCXZCyelJ6DhJYpp8r4wPxPw9DrKtZCluuOB6ll6j2qSw3CS9pxpT90vv37yDMgMPR49pZA1rdlRqOq7gsqUn5CoAieYdJq2c5sa8hfdxVZBIPhW8ouPafcVopdTG1OHxCH2db8Ix0tLSjoYmQXvUFfQJRuRQiwwwtMVKZA0FlDrCpdIOWR90ZD",
-      "lineUrl": "https://manager.line.biz/account/@742srmne",
-      "contactPhone": "093-930-2275"
+      "contactPhone": "061-579-5630",
+      "autoRunEnabled": true
     },
     {
       "id": "brand_fb_61594349655124",
@@ -1248,7 +1223,8 @@
       "fbPageId": "61594349655124",
       "fbPageAccessToken": "",
       "igAccountId": "",
-      "automationWebhookUrl": ""
+      "automationWebhookUrl": "",
+      "autoRunEnabled": true
     }
   ],
   "publishLogs": [

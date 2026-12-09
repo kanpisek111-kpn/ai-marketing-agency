@@ -164,6 +164,11 @@ function connectSSE() {
         appState.settings.scheduler = msg.payload.scheduler;
         renderEasyAutoControls();
       }
+      if (msg.type === "brands_updated" && msg.payload?.brandProfiles) {
+        appState.brandProfiles = msg.payload.brandProfiles;
+        renderProjectSwitcherBar();
+        renderEasyAutoControls();
+      }
 
       if (msg.type === "line_log_added" && msg.payload?.lineLogs) {
         appState.lineLogs = msg.payload.lineLogs;
@@ -253,9 +258,11 @@ function renderProjectSwitcherBar() {
   container.innerHTML = (appState.brandProfiles || [])
     .map((b) => {
       const isActive = b.id === activeId;
+      const isAutoOn = b.autoRunEnabled !== false;
       const count = (appState.campaigns || []).filter((c) => c.brandId === b.id).length;
       return `
-        <button type="button" class="project-tab-btn ${isActive ? "active" : ""}" onclick="handleSwitchProject('${b.id}')">
+        <button type="button" class="project-tab-btn ${isActive ? "active" : ""}" onclick="handleSwitchProject('${b.id}')" title="${isAutoOn ? "เปิดรัน Auto อยู่" : "ปิดรัน Auto (พักไว้)"}">
+          <span style="display:inline-block; width:7px; height:7px; border-radius:50%; background:${isAutoOn ? "#10b981" : "#64748b"}; margin-right:2px;"></span>
           <span>${b.icon || "🌐"}</span>
           <span>${escapeHtml(b.brandName || "โปรเจกต์เพจ")}</span>
           <small style="opacity:0.75;">(${count})</small>
@@ -2986,6 +2993,72 @@ function renderEasyAutoControls() {
       lastInfoEl.textContent = "☁️ Cloud Auto-Wake 09:30 น. ทุกวัน (ปิดคอมก็รัน)";
     }
   }
+
+  renderPerPageAutoToggles();
+}
+
+function renderPerPageAutoToggles() {
+  const container = document.getElementById("perPageAutoToggles");
+  const countBadge = document.getElementById("autoPagesCountBadge");
+  if (!container) return;
+
+  const brands = appState.brandProfiles || [];
+  const enabledCount = brands.filter((b) => b.autoRunEnabled !== false).length;
+
+  if (countBadge) {
+    countBadge.textContent = `เปิด Auto ${enabledCount} / ${brands.length} เพจ`;
+    countBadge.style.color = enabledCount > 0 ? "#6ee7b7" : "#fbbf24";
+  }
+
+  container.innerHTML = brands
+    .map((b) => {
+      const isOn = b.autoRunEnabled !== false;
+      const bg = isOn ? "rgba(16,185,129,0.14)" : "rgba(30,41,59,0.55)";
+      const border = isOn ? "rgba(16,185,129,0.45)" : "rgba(255,255,255,0.1)";
+      const textColor = isOn ? "#ecfdf5" : "#94a3b8";
+      const pillBg = isOn ? "#10b981" : "#475569";
+      const pillColor = isOn ? "#022c22" : "#e2e8f0";
+      const pillText = isOn ? "AUTO ON" : "พักไว้";
+      return `
+        <button type="button" onclick="handleToggleBrandAutoRun('${b.id}', ${!isOn})"
+          style="display:inline-flex; align-items:center; gap:7px; padding:6px 11px; border-radius:9px; background:${bg}; border:1px solid ${border}; color:${textColor}; font-size:12px; font-family:inherit; cursor:pointer; transition:all 0.15s ease;">
+          <span>${isOn ? "☑️" : "⬜"}</span>
+          <span>${b.icon || "📁"}</span>
+          <span style="font-weight:500; max-width:210px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(b.brandName)}</span>
+          <span style="font-size:10px; font-weight:700; padding:2px 6px; border-radius:99px; background:${pillBg}; color:${pillColor};">${pillText}</span>
+        </button>
+      `;
+    })
+    .join("");
+}
+
+async function handleToggleBrandAutoRun(brandId, nextState) {
+  try {
+    const res = await fetch("/api/brands", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "toggle_auto",
+        brandId,
+        autoRunEnabled: nextState
+      })
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) throw new Error(data.error || "อัปเดตไม่สำเร็จ");
+    if (data.brandProfiles) {
+      appState.brandProfiles = data.brandProfiles;
+    }
+    renderProjectSwitcherBar();
+    renderEasyAutoControls();
+    const target = (appState.brandProfiles || []).find((b) => b.id === brandId);
+    showToast(
+      nextState
+        ? `🟢 เปิดรัน Auto ให้เพจ "${target?.brandName || ""}" เรียบร้อยแล้ว`
+        : `⏸️ ปิดรัน Auto (พักไว้) สำหรับเพจ "${target?.brandName || ""}" แล้ว`
+    );
+  } catch (err) {
+    showToast("❌ เกิดข้อผิดพลาด: " + err.message);
+  }
 }
 
 async function handleSaveEasyAutoSettings() {
@@ -3011,7 +3084,7 @@ async function handleSaveEasyAutoSettings() {
       appState.settings.scheduler = data.scheduler;
       renderEasyAutoControls();
       const modeText = payload.autoPostWithoutApproval ? "ออโต้ 100% โพสต์ให้เลย" : "ส่งตรวจใน LINE ก่อนโพสต์";
-      const scopeText = payload.runAllProjects ? "ทุกเพจ" : "เฉพาะเพจที่เลือก";
+      const scopeText = payload.runAllProjects ? "เฉพาะเพจที่ติ๊กเปิด Auto" : "เฉพาะเพจที่กำลังเปิดดู";
       showToast(
         payload.enabled
           ? `✅ บันทึกโหมดออโต้แล้ว: ${modeText} (${scopeText})`
@@ -3031,17 +3104,26 @@ async function handleRunEasyAutoNow() {
   const autoPostWithoutApproval = modeEl ? modeEl.value === "full_auto" : false;
   const runAllProjects = scopeEl ? scopeEl.value === "all" : false;
 
+  if (runAllProjects) {
+    const enabledCount = (appState.brandProfiles || []).filter((b) => b.autoRunEnabled !== false).length;
+    if (enabledCount === 0) {
+      showToast("⚠️ ยังไม่ได้ติ๊กเปิด Auto ให้เพจไหนเลย กรุณาคลิกเลือกอย่างน้อย 1 เพจด้านล่างก่อนครับ");
+      return;
+    }
+  }
+
   if (btn) {
     btn.disabled = true;
     btn.innerHTML = "<span>⏳ กำลังเดินเครื่อง AI...</span>";
   }
 
+  const enabledCountForMsg = (appState.brandProfiles || []).filter((b) => b.autoRunEnabled !== false).length;
   showToast(
     runAllProjects
-      ? "🚀 กำลังสั่ง AI รันออโต้ให้ครบทุกเพจพร้อมกัน..."
+      ? `🚀 กำลังสั่ง AI วิเคราะห์เพจจริงและรันออโต้ให้ครบ ${enabledCountForMsg} เพจที่เปิด Auto...`
       : autoPostWithoutApproval
-      ? "⚡ กำลังสั่ง AI คิดคอนเทนต์ เจนรูป และโพสต์อัตโนมัติ 100%..."
-      : "🤖 กำลังสั่ง AI คิดคอนเทนต์ เจนรูป 8K และส่งตรวจเข้า LINE..."
+      ? "⚡ กำลังวิเคราะห์เพจจริง คิดคอนเทนต์ เจนรูป และโพสต์อัตโนมัติ 100%..."
+      : "🤖 กำลังวิเคราะห์เพจจริง คิดคอนเทนต์ เจนรูป 8K และส่งตรวจเข้า LINE..."
   );
 
   try {

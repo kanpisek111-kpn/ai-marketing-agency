@@ -733,7 +733,10 @@ const server = http.createServer(async (req, res) => {
     if (pathname === "/api/cron/daily-run" && (req.method === "GET" || req.method === "POST")) {
       const body = req.method === "POST" ? await parseBody(req) : {};
       const force = parsedUrl.searchParams.get("force") === "1" || body.force === true;
-      const waitForCompletion = parsedUrl.searchParams.get("wait") !== "0" && body.waitForCompletion !== false;
+      const waitForCompletion =
+        req.method === "GET"
+          ? parsedUrl.searchParams.get("wait") === "1"
+          : body.waitForCompletion !== false;
       const source = parsedUrl.searchParams.get("source") || body.source || "cloud-cron";
       const overrideAutoPost =
         parsedUrl.searchParams.has("autoPost")
@@ -2424,9 +2427,15 @@ setInterval(() => {
     const timeStr = now.toLocaleTimeString("en-GB", { timeZone: "Asia/Bangkok", hour: "2-digit", minute: "2-digit" });
     const todayDate = now.toLocaleDateString("en-GB", { timeZone: "Asia/Bangkok" });
 
-    if (timeStr === schedulerConfig.dailyTime && lastDailyRunDate !== todayDate && schedulerConfig.lastRunDate !== todayDate) {
-      console.log(`⏰ [Daily Routine Triggered] ถึงเวลา ${timeStr} น. เริ่มเดินเครื่องประจำวันอัตโนมัติ...`);
-      triggerDailyAutopilotRun({ source: "internal-timer", waitForCompletion: false });
+    // ถ้าระบบตื่นช่วงรอบเช้า (09:30 - 10:30 น.) และวันนี้ยังไม่ได้รัน ให้รันตามเก็บให้อัตโนมัติทันที (ไม่รันซ้ำช่วงบ่าย/ค่ำหาก Render รีสตาร์ต)
+    if (
+      timeStr >= schedulerConfig.dailyTime &&
+      timeStr <= "10:30" &&
+      lastDailyRunDate !== todayDate &&
+      schedulerConfig.lastRunDate !== todayDate
+    ) {
+      console.log(`⏰ [Daily Routine Triggered] เวลา ${timeStr} น. (ถึงรอบ ${schedulerConfig.dailyTime} น.) เริ่มเดินเครื่องประจำวันอัตโนมัติ...`);
+      triggerDailyAutopilotRun({ source: "internal-timer-catchup", waitForCompletion: false });
     }
   } catch (e) {
     console.error("Daily Scheduler Error:", e.message);

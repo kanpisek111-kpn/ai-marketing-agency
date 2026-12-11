@@ -100,7 +100,7 @@ function getInitialDB() {
         claude: ""
       },
       models: {
-        gemini: "gemini-2.5-flash",
+        gemini: "gemini-3.5-flash",
         openai: "gpt-4o-mini",
         claude: "claude-3-7-sonnet-latest"
       },
@@ -177,6 +177,10 @@ function applyEnvAndDefaults(parsed) {
   const envGemini = (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "").trim();
   if (envGemini) {
     parsed.settings.apiKeys.gemini = envGemini;
+    if (!parsed.settings.models) parsed.settings.models = { gemini: "gemini-3.5-flash", openai: "gpt-4o-mini", claude: "claude-3-7-sonnet-latest" };
+    if (!parsed.settings.models.gemini || parsed.settings.models.gemini === "gemini-2.5-flash") {
+      parsed.settings.models.gemini = "gemini-3.5-flash";
+    }
     if (!parsed.settings.activeProvider || parsed.settings.activeProvider === "simulation") {
       parsed.settings.activeProvider = "gemini";
     }

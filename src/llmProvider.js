@@ -3,38 +3,50 @@ const { getLeadMagnetUrl } = require("./growthSuite");
 // ระบบเชื่อมต่อ Multi-LLM (Google Gemini, OpenAI GPT, Anthropic Claude) + Smart Simulation Mode พร้อมผูกข้อมูลลิงก์เพจหลัก (FB / TikTok / IG / LINE / Web)
 
 async function callGemini({ apiKey, model, systemPrompt, userPrompt, temperature = 0.7 }) {
-  const modelName = model || "gemini-2.5-flash";
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const requested = model && model !== "gemini-2.5-flash" ? model : "gemini-3.5-flash";
+  const candidates = [...new Set([requested, "gemini-3.5-flash", "gemini-3.5-flash-lite"])];
+  let lastErr = null;
 
-  const response = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      systemInstruction: {
-        parts: [{ text: systemPrompt }]
-      },
-      contents: [
-        {
-          role: "user",
-          parts: [{ text: userPrompt }]
+  for (const modelName of candidates) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        systemInstruction: {
+          parts: [{ text: systemPrompt }]
+        },
+        contents: [
+          {
+            role: "user",
+            parts: [{ text: userPrompt }]
+          }
+        ],
+        generationConfig: {
+          temperature: Number(temperature) || 0.7,
+          maxOutputTokens: 4096
         }
-      ],
-      generationConfig: {
-        temperature: Number(temperature) || 0.7,
-        maxOutputTokens: 4096
-      }
-    })
-  });
+      })
+    });
 
-  if (!response.ok) {
-    const errText = await response.text();
-    throw new Error(`Gemini API Error (${response.status}): ${errText}`);
+    if (!response.ok) {
+      const errText = await response.text();
+      lastErr = new Error(`Gemini API Error (${response.status} - ${modelName}): ${errText}`);
+      if (response.status === 404 || response.status === 429) continue;
+      throw lastErr;
+    }
+
+    const data = await response.json();
+    const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("\n") || "";
+    if (!text) {
+      lastErr = new Error(`Gemini API returned empty content (${modelName})`);
+      continue;
+    }
+    return { text, provider: "gemini", model: modelName };
   }
 
-  const data = await response.json();
-  const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("\n") || "";
-  if (!text) throw new Error("Gemini API returned empty content");
-  return { text, provider: "gemini", model: modelName };
+  throw lastErr || new Error("Gemini API failed on all candidate models");
 }
 
 async function callOpenAI({ apiKey, model, systemPrompt, userPrompt, temperature = 0.7 }) {
@@ -487,7 +499,7 @@ async function runAgentLLM({ agent, settings, brief, previousOutputs, customInst
     }
     return await callGemini({
       apiKey: key,
-      model: agent.preferredModel || settings.models?.gemini || "gemini-2.5-flash",
+      model: agent.preferredModel || settings.models?.gemini || "gemini-3.5-flash",
       systemPrompt: agent.systemPrompt,
       userPrompt,
       temperature: agent.temperature

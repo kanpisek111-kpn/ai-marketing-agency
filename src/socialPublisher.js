@@ -427,6 +427,134 @@ async function publishViaAutomationWebhook({ webhookUrl, payload }) {
   };
 }
 
+// โพสต์รูปภาพโปสเตอร์ JPEG ขึ้น Instagram Business จริงโดยตรงผ่าน Meta Graph API (2 ขั้นตอน: Create Container -> Publish)
+async function publishToInstagramDirect({ igAccountId, fbPageId, pageAccessToken, imageUrlJpg, caption, brandProfile = {} }) {
+  let targetIgId = (igAccountId || "").trim();
+
+  // ถ้ายังไม่มี igAccountId แต่มี fbPageId + Token ให้ลองดึง IG Business Account ที่เชื่อมกับเพจให้อัตโนมัติ
+  if (!targetIgId && fbPageId && pageAccessToken) {
+    try {
+      const lookupRes = await fetch(
+        `https://graph.facebook.com/v19.0/${encodeURIComponent(fbPageId)}?fields=instagram_business_account{id,username}&access_token=${encodeURIComponent(pageAccessToken)}`
+      );
+      const lookupData = await lookupRes.json();
+      if (lookupData?.instagram_business_account?.id) {
+        targetIgId = lookupData.instagram_business_account.id;
+      }
+    } catch (e) {}
+  }
+
+  if (!targetIgId || !pageAccessToken) {
+    return { ok: false, missingConfig: true, reason: "ยังไม่ได้เชื่อมบัญชี Instagram Business กับเพจ Facebook นี้" };
+  }
+
+  // Instagram Graph API บังคับใช้ไฟล์ JPEG ผ่าน HTTPS สาธารณะ
+  const jpegUrl = String(imageUrlJpg || "").replace(/\.png(\?|$)/i, ".jpg$1");
+
+  // ขั้นที่ 1: สร้าง Media Container
+  const createRes = await fetch(`https://graph.facebook.com/v19.0/${encodeURIComponent(targetIgId)}/media`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      image_url: jpegUrl,
+      caption: String(caption || "").slice(0, 2100),
+      access_token: pageAccessToken
+    })
+  });
+  const createData = await createRes.json();
+  if (!createRes.ok || !createData.id) {
+    const errMsg = createData?.error?.message || JSON.stringify(createData);
+    const needPerm = /instagram_content_publish|permission|(#10)|(#200)/i.test(errMsg);
+    return {
+      ok: false,
+      reason: needPerm
+        ? "Token เฟซบุ๊กยังขาดสิทธิ์ instagram_basic + instagram_content_publish (ติ๊กเพิ่ม 2 สิทธิ์นี้ใน Graph API Explorer เพื่อโพสต์ IG ออโต้ 100%!)"
+        : `Instagram API Error: ${errMsg}`
+    };
+  }
+
+  // รอ Meta ประมวลผลรูปภาพ 2.5 วินาที แล้วสั่ง Publish
+  await new Promise((r) => setTimeout(r, 2500));
+
+  const pubRes = await fetch(`https://graph.facebook.com/v19.0/${encodeURIComponent(targetIgId)}/media_publish`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      creation_id: createData.id,
+      access_token: pageAccessToken
+    })
+  });
+  const pubData = await pubRes.json();
+  if (!pubRes.ok || !pubData.id) {
+    return {
+      ok: false,
+      reason: pubData?.error?.message || "ไม่สามารถสั่ง Publish รูปบน Instagram ได้"
+    };
+  }
+
+  return {
+    ok: true,
+    postId: pubData.id,
+    igAccountId: targetIgId,
+    targetUrl: brandProfile?.igUrl || `https://www.instagram.com/`,
+    message: `✅ โพสต์โปสเตอร์ลง Instagram จริงสำเร็จ! (IG Media ID: ${pubData.id})`
+  };
+}
+
+// โพสต์อัลบั้มภาพ (Photo Carousel) ส่งเข้า TikTok ผ่าน TikTok Content Posting API v2 (MEDIA_UPLOAD -> เข้ากล่อง Draft TikTok พร้อมใส่เพลงกดลงได้เลย!)
+async function publishToTikTokDirect({ accessToken, photoUrls = [], title = "", caption = "" }) {
+  const token = (accessToken || process.env.TIKTOK_ACCESS_TOKEN || "").trim();
+  if (!token) {
+    return { ok: false, missingConfig: true, reason: "ยังไม่ได้ใส่ TikTok Access Token หรือ Webhook URL" };
+  }
+
+  const validPhotos = photoUrls
+    .filter((u) => u && u.startsWith("https://"))
+    .map((u) => u.replace(/\.png(\?|$)/i, ".jpg$1"))
+    .slice(0, 4);
+
+  if (validPhotos.length === 0) {
+    return { ok: false, reason: "ไม่มี URL รูปภาพ HTTPS สำหรับส่งเข้า TikTok" };
+  }
+
+  const res = await fetch("https://open.tiktokapis.com/v2/post/publish/content/init/", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json; charset=UTF-8"
+    },
+    body: JSON.stringify({
+      post_info: {
+        title: String(title || "โปรโมชันพิเศษ").slice(0, 90),
+        description: String(caption || "").slice(0, 2000),
+        disable_comment: false,
+        auto_add_music: true
+      },
+      source_info: {
+        source: "PULL_FROM_URL",
+        photo_cover_index: 0,
+        photo_images: validPhotos
+      },
+      post_mode: "MEDIA_UPLOAD",
+      media_type: "PHOTO"
+    })
+  });
+
+  const data = await res.json();
+  if (!res.ok || (data.error && data.error.code && data.error.code !== "ok")) {
+    return {
+      ok: false,
+      reason: data?.error?.message || `TikTok API Error (${res.status})`
+    };
+  }
+
+  return {
+    ok: true,
+    postId: data?.data?.publish_id || "tiktok_draft",
+    message: `✅ ส่งโปสเตอร์ภาพเข้ากล่องร่าง TikTok (Inbox Draft) สำเร็จ! เปิดแอป TikTok เลือกเพลงแล้วกดโพสต์ได้เลย`
+  };
+}
+
 // ฟังก์ชันรวมสำหรับสั่งโพสต์ลงเพจที่ผูกไว้ พร้อมระบบ Self-Healing / Auto-Fallback อัตโนมัติ
 async function executeSocialPublish({ brandProfile, platforms, contentText, campaignTitle, brief, lineSettings, visualAssets }) {
   const results = [];
@@ -538,72 +666,119 @@ async function executeSocialPublish({ brandProfile, platforms, contentText, camp
     }
   }
 
-  // 2. ตรวจสอบการส่งเข้า Instagram & TikTok ผ่าน Automation Webhook (Make.com)
-  if (targetPlatforms.includes("Instagram") || targetPlatforms.includes("TikTok")) {
-    if (webhookUrl) {
-      const igTiktokPlatforms = targetPlatforms.filter((p) => p === "Instagram" || p === "TikTok");
+  // 2A. โพสต์ลง Instagram จริงโดยตรง (Meta Instagram Graph API -> fallback Webhook -> โหมดเตรียมพร้อม)
+  if (targetPlatforms.includes("Instagram")) {
+    const igImageUrl = (visualAssets?.igSquareImageUrl || postImageUrl || "").replace(/\.png(\?|$)/i, ".jpg$1");
+    const pageToken = (brandProfile?.fbPageAccessToken || "").trim();
+    const igRes = await publishToInstagramDirect({
+      igAccountId: brandProfile?.igAccountId || "",
+      fbPageId: brandProfile?.fbPageId || "",
+      pageAccessToken: pageToken,
+      imageUrlJpg: igImageUrl,
+      caption: cleanCaption,
+      brandProfile
+    });
+
+    if (igRes.ok) {
+      results.push({
+        success: true,
+        simulated: false,
+        postId: igRes.postId,
+        platform: "Instagram",
+        targetUrl: igRes.targetUrl,
+        message: igRes.message
+      });
+    } else if (webhookUrl) {
       try {
         const whRes = await publishViaAutomationWebhook({
-        webhookUrl,
-        payload: {
-          platform: igTiktokPlatforms.join(", "),
-          platforms: igTiktokPlatforms,
-          brandName: brandProfile?.brandName || "",
-          fbPageId: brandProfile?.fbPageId || "",
-          campaignTitle: campaignTitle || "",
-          message: cleanCaption,
-          caption: cleanCaption,
-          content: cleanCaption,
-          imageUrl: visualAssets?.igSquareImageUrl || visualAssets?.fbBannerImageUrl || "",
-          fbBannerImageUrl: visualAssets?.fbBannerImageUrl || "",
-          igSquareImageUrl: visualAssets?.igSquareImageUrl || "",
-          tiktokVerticalImageUrl: visualAssets?.tiktokVerticalImageUrl || "",
-          canvaUrl: visualAssets?.canva?.igTemplateUrl || "https://www.canva.com/",
-          fbUrl: brandProfile?.fbUrl || "",
-          igUrl: brandProfile?.igUrl || "",
-          tiktokUrl: brandProfile?.tiktokUrl || "",
-          lineUrl: brandProfile?.lineUrl || "",
-          websiteUrl: brandProfile?.websiteUrl || brandProfile?.shopUrl || "",
-          contactPhone: brandProfile?.contactPhone || "",
-          links: {
-            fbUrl: brandProfile?.fbUrl,
-            tiktokUrl: brandProfile?.tiktokUrl,
-            igUrl: brandProfile?.igUrl,
-            lineUrl: brandProfile?.lineUrl,
-            websiteUrl: brandProfile?.websiteUrl
-          },
-          timestamp: new Date().toISOString()
-        }
-      });
-        results.push(whRes);
+          webhookUrl,
+          payload: {
+            platform: "Instagram",
+            platforms: ["Instagram"],
+            brandName: brandProfile?.brandName || "",
+            igUrl: brandProfile?.igUrl || "",
+            caption: cleanCaption,
+            message: cleanCaption,
+            imageUrl: igImageUrl,
+            timestamp: new Date().toISOString()
+          }
+        });
+        results.push({ ...whRes, platform: "Instagram (Webhook)", targetUrl: brandProfile?.igUrl || "" });
       } catch (whErr) {
         results.push({
           success: true,
           simulated: true,
-          platform: igTiktokPlatforms.join(" & "),
-          targetUrl: brandProfile?.igUrl || brandProfile?.tiktokUrl || "",
-          message: `⚠️ เตรียมแคปชันเรียบร้อย (รอคุณกดปุ่ม 'Run once' หรือเปิดสวิตช์ ON ในหน้า Make.com)`
+          platform: "Instagram",
+          targetUrl: brandProfile?.igUrl || "",
+          message: `⚠️ ${igRes.reason}`
         });
       }
     } else {
-      if (targetPlatforms.includes("Instagram")) {
-        results.push({
-          success: true,
-          simulated: true,
-          platform: "Instagram",
-          targetUrl: brandProfile?.igUrl || "ยังไม่ระบุลิงก์ IG",
-          message: `⚠️ โหมดจำลอง (เตรียมแคปชัน IG เรียบร้อย — เชื่อม Webhook เพื่อโพสต์อัตโนมัติ)`
+      results.push({
+        success: true,
+        simulated: true,
+        platform: "Instagram",
+        targetUrl: brandProfile?.igUrl || "ยังไม่ระบุลิงก์ IG",
+        message: `⚠️ ${igRes.reason}`
+      });
+    }
+  }
+
+  // 2B. โพสต์ลง TikTok จริง (TikTok Content Posting API v2 Photo Carousel -> fallback Webhook -> โหมดเตรียมพร้อม)
+  if (targetPlatforms.includes("TikTok")) {
+    const ttPosterJpg = (visualAssets?.tiktokVerticalImageUrl || visualAssets?.igSquareImageUrl || postImageUrl || "").replace(/\.png(\?|$)/i, ".jpg$1");
+    const ttPhotos = [ttPosterJpg, visualAssets?.rawPhotoUrl].filter((u) => u && u.startsWith("https://"));
+
+    const ttRes = await publishToTikTokDirect({
+      accessToken: brandProfile?.tiktokAccessToken || "",
+      photoUrls: ttPhotos,
+      title: campaignTitle || brandProfile?.brandName || "โปรโมชันพิเศษ",
+      caption: cleanCaption
+    });
+
+    if (ttRes.ok) {
+      results.push({
+        success: true,
+        simulated: false,
+        postId: ttRes.postId,
+        platform: "TikTok",
+        targetUrl: brandProfile?.tiktokUrl || "https://www.tiktok.com/",
+        message: ttRes.message
+      });
+    } else if (webhookUrl) {
+      try {
+        const whRes = await publishViaAutomationWebhook({
+          webhookUrl,
+          payload: {
+            platform: "TikTok",
+            platforms: ["TikTok"],
+            brandName: brandProfile?.brandName || "",
+            tiktokUrl: brandProfile?.tiktokUrl || "",
+            caption: cleanCaption,
+            message: cleanCaption,
+            imageUrl: ttPosterJpg,
+            photoUrls: ttPhotos,
+            timestamp: new Date().toISOString()
+          }
         });
-      }
-      if (targetPlatforms.includes("TikTok")) {
+        results.push({ ...whRes, platform: "TikTok (Webhook)", targetUrl: brandProfile?.tiktokUrl || "" });
+      } catch (whErr) {
         results.push({
           success: true,
           simulated: true,
           platform: "TikTok",
-          targetUrl: brandProfile?.tiktokUrl || "ยังไม่ระบุลิงก์ TikTok",
-          message: `⚠️ โหมดจำลอง (เตรียมสคริปต์และแคปชัน TikTok เรียบร้อย — เชื่อม Webhook เพื่อโพสต์อัตโนมัติ)`
+          targetUrl: brandProfile?.tiktokUrl || "",
+          message: `⚠️ เตรียมโปสเตอร์ JPEG + แคปชัน TikTok เรียบร้อย (เชื่อม TikTok Token หรือ Webhook เพื่อส่งเข้า TikTok ออโต้)`
         });
       }
+    } else {
+      results.push({
+        success: true,
+        simulated: true,
+        platform: "TikTok",
+        targetUrl: brandProfile?.tiktokUrl || "ยังไม่ระบุลิงก์ TikTok",
+        message: `⚠️ ${ttRes.reason} (ดาวน์โหลดโปสเตอร์ JPEG ไปลงได้ทันที: ${ttPosterJpg})`
+      });
     }
   }
 

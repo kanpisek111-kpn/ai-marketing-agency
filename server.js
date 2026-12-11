@@ -31,6 +31,7 @@ const {
 const {
   getDefaultBrandKit,
   renderBrandPosterPng,
+  renderBrandPosterJpeg,
   clearPosterCache
 } = require("./src/posterDesigner");
 const {
@@ -882,6 +883,29 @@ const server = http.createServer(async (req, res) => {
       return res.end(pngBuf);
     }
 
+    // 0.36 โปสเตอร์โฆษณา JPEG สำหรับ Instagram Graph API & TikTok Photo API (GET /api/posters/:campaignId.jpg)
+    if (pathname.startsWith("/api/posters/") && (pathname.endsWith(".jpg") || pathname.endsWith(".jpeg")) && req.method === "GET") {
+      const extLen = pathname.endsWith(".jpeg") ? 5 : 4;
+      const campaignId = decodeURIComponent(pathname.slice("/api/posters/".length, -extLen));
+      const campaign = (db.campaigns || []).find((c) => c.id === campaignId) || null;
+      const brand =
+        (db.brandProfiles || []).find((b) => b.id === (campaign?.brandId || db.settings.activeBrandId)) ||
+        db.brandProfiles[0] ||
+        {};
+
+      const jpgBuf = await renderBrandPosterJpeg({
+        brandProfile: brand,
+        campaign,
+        cacheKey: campaign ? `camp_${campaign.id}` : null
+      });
+      res.writeHead(200, {
+        "Content-Type": "image/jpeg",
+        "Cache-Control": "public, max-age=3600",
+        "Access-Control-Allow-Origin": "*"
+      });
+      return res.end(jpgBuf);
+    }
+
     // 0.4 จัดการ Brand Kit & คลังรูปผลงานจริงแยกตามเพจ (GET / POST /api/brands/brand-kit)
     if (pathname === "/api/brands/brand-kit" && req.method === "GET") {
       const brandId = parsedUrl.searchParams.get("brandId") || db.settings.activeBrandId;
@@ -1365,6 +1389,8 @@ const server = http.createServer(async (req, res) => {
           contactPhone: body.profile.contactPhone || "",
           fbPageId: body.profile.fbPageId || "",
           fbPageAccessToken: body.profile.fbPageAccessToken || "",
+          igAccountId: body.profile.igAccountId || "",
+          tiktokAccessToken: body.profile.tiktokAccessToken || "",
           automationWebhookUrl: body.profile.automationWebhookUrl || "",
           autoRunEnabled: body.profile.autoRunEnabled !== false
         };
@@ -1508,7 +1534,7 @@ const server = http.createServer(async (req, res) => {
       try {
         // 1. ลองดึงรายการเพจทั้งหมดที่ Token นี้ดูแลอยู่ (/me/accounts) และเช็กสิทธิ์ (/me/permissions)
         const [accRes, permRes] = await Promise.all([
-          fetch(`https://graph.facebook.com/v19.0/me/accounts?fields=id,name,access_token,link&access_token=${encodeURIComponent(token)}`),
+          fetch(`https://graph.facebook.com/v19.0/me/accounts?fields=${encodeURIComponent("id,name,access_token,link,instagram_business_account{id,username}")}&access_token=${encodeURIComponent(token)}`),
           fetch(`https://graph.facebook.com/v19.0/me/permissions?access_token=${encodeURIComponent(token)}`)
         ]);
         const accData = await accRes.json();
@@ -1546,6 +1572,12 @@ const server = http.createServer(async (req, res) => {
               existing.fbPageId = page.id;
               existing.fbPageAccessToken = page.access_token || token;
               existing.fbUrl = page.link || `https://facebook.com/${page.id}`;
+              if (page.instagram_business_account?.id) {
+                existing.igAccountId = page.instagram_business_account.id;
+                if (!existing.igUrl && page.instagram_business_account.username) {
+                  existing.igUrl = `https://www.instagram.com/${page.instagram_business_account.username}/`;
+                }
+              }
             } else {
               db.brandProfiles.push({
                 id: `brand_fb_${page.id}`,
@@ -2547,7 +2579,7 @@ async function hydrateFacebookTokensFromEnv() {
   if (!masterToken) return;
   try {
     const res = await fetch(
-      `https://graph.facebook.com/v19.0/me/accounts?fields=id,name,access_token,link&limit=100&access_token=${encodeURIComponent(masterToken)}`
+      `https://graph.facebook.com/v19.0/me/accounts?fields=${encodeURIComponent("id,name,access_token,link,instagram_business_account{id,username}")}&limit=100&access_token=${encodeURIComponent(masterToken)}`
     );
     const data = await res.json();
     if (!data?.data || !Array.isArray(data.data)) {
@@ -2563,6 +2595,12 @@ async function hydrateFacebookTokensFromEnv() {
         existing.fbPageId = page.id;
         existing.fbPageAccessToken = page.access_token || masterToken;
         if (page.link) existing.fbUrl = page.link;
+        if (page.instagram_business_account?.id) {
+          existing.igAccountId = page.instagram_business_account.id;
+          if (!existing.igUrl && page.instagram_business_account.username) {
+            existing.igUrl = `https://www.instagram.com/${page.instagram_business_account.username}/`;
+          }
+        }
         updated++;
       }
     }

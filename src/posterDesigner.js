@@ -6,6 +6,7 @@
 const fs = require("fs");
 const path = require("path");
 const { Resvg } = require("@resvg/resvg-js");
+const jpeg = require("jpeg-js");
 
 const ROOT_DIR = path.join(__dirname, "..");
 const FONTS_DIR = path.join(ROOT_DIR, "public", "fonts");
@@ -706,6 +707,97 @@ async function renderBrandPosterPng({
   return pngBuffer;
 }
 
+// เรนเดอร์โปสเตอร์เป็นไฟล์ JPEG (image/jpeg) 100% ตามมาตรฐานที่ Instagram Graph API และ TikTok Photo API บังคับใช้
+async function renderBrandPosterJpeg({
+  brandProfile = {},
+  campaign = null,
+  overrideTheme = null,
+  overrideHeadline = null,
+  overridePhotoUrl = null,
+  cacheKey = null
+}) {
+  if (!fs.existsSync(CACHE_DIR)) {
+    fs.mkdirSync(CACHE_DIR, { recursive: true });
+  }
+
+  if (cacheKey) {
+    const safeKey = String(cacheKey).replace(/[^a-zA-Z0-9_-]/g, "");
+    const cacheFile = path.join(CACHE_DIR, `${safeKey}.jpg`);
+    if (fs.existsSync(cacheFile)) {
+      return fs.readFileSync(cacheFile);
+    }
+  }
+
+  const niche = detectNiche(brandProfile);
+  const kit = getDefaultBrandKit(brandProfile);
+  const themeStyle = overrideTheme || kit.themeStyle || "luxury_editorial";
+  const todayPlan = campaign?.pageAnalysis?.todayPlan || brandProfile?.lastPageAnalysis?.todayPlan || null;
+  const headline =
+    overrideHeadline ||
+    todayPlan?.title ||
+    campaign?.brief?.autonomousAngle ||
+    campaign?.brief?.productName ||
+    kit.tagline ||
+    brandProfile.brandName;
+  const subline = todayPlan?.angle || kit.tagline || "";
+
+  const realPhotos = Array.isArray(kit.realPhotos) ? kit.realPhotos.filter(Boolean) : [];
+  let chosenBgSrc = overridePhotoUrl || "";
+  if (!chosenBgSrc && realPhotos.length > 0) {
+    const seed = campaign?.id
+      ? Math.abs(campaign.id.split("").reduce((acc, c) => acc + c.charCodeAt(0), 0))
+      : Date.now();
+    chosenBgSrc = realPhotos[seed % realPhotos.length];
+  }
+  if (!chosenBgSrc && campaign?.visualAssets?.rawPhotoUrl) {
+    chosenBgSrc = campaign.visualAssets.rawPhotoUrl;
+  }
+
+  const localFallback = pickLocalFallbackPhoto(niche, `${headline} ${brandProfile.brandName || ""}`);
+  const bgDataUri = await resolveImageToDataUri(chosenBgSrc || localFallback, localFallback);
+  const logoDataUri = kit.logoUrl ? await resolveImageToDataUri(kit.logoUrl, "") : "";
+
+  const svg = buildPosterSvg({
+    themeStyle,
+    kit,
+    headline,
+    subline,
+    bullets: kit.bullets,
+    bgDataUri,
+    logoDataUri
+  });
+
+  const resvg = new Resvg(svg, {
+    fitTo: { mode: "width", value: 1200 },
+    font: {
+      fontFiles: FONT_FILES,
+      loadSystemFonts: false,
+      defaultFontFamily: "Prompt"
+    }
+  });
+
+  const rendered = resvg.render();
+  const jpegEncoded = jpeg.encode(
+    {
+      data: rendered.pixels,
+      width: rendered.width,
+      height: rendered.height
+    },
+    90
+  );
+  const jpgBuffer = Buffer.from(jpegEncoded.data);
+
+  if (cacheKey) {
+    const safeKey = String(cacheKey).replace(/[^a-zA-Z0-9_-]/g, "");
+    const cacheFile = path.join(CACHE_DIR, `${safeKey}.jpg`);
+    try {
+      fs.writeFileSync(cacheFile, jpgBuffer);
+    } catch (e) {}
+  }
+
+  return jpgBuffer;
+}
+
 function clearPosterCache(cacheKeyPrefix = "") {
   try {
     if (!fs.existsSync(CACHE_DIR)) return;
@@ -720,6 +812,7 @@ function clearPosterCache(cacheKeyPrefix = "") {
 module.exports = {
   getDefaultBrandKit,
   renderBrandPosterPng,
+  renderBrandPosterJpeg,
   clearPosterCache,
   detectNiche
 };

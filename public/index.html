@@ -407,19 +407,20 @@
                 </div>
               </div>
 
+              <div class="form-row">
+                <div class="form-group">
+                  <label>📸 ลิงก์ Instagram (ใส่แล้วระบบจะเปิดโพสต์ IG อัตโนมัติ)</label>
+                  <input type="text" id="brandIgUrl" placeholder="https://instagram.com/ชื่อไอจี" />
+                </div>
+                <div class="form-group">
+                  <label>🎵 ลิงก์ TikTok (ใส่แล้วระบบจะเปิดโพสต์ TikTok อัตโนมัติ)</label>
+                  <input type="text" id="brandTiktokUrl" placeholder="https://tiktok.com/@ชื่อช่อง" />
+                </div>
+              </div>
+
               <details style="margin-bottom:12px; background:rgba(15,23,42,0.5); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:8px 12px;">
-                <summary style="cursor:pointer; font-size:12.5px; color:#94a3b8;">➕ ลิงก์เสริม (TikTok / Instagram / เว็บไซต์ — ถ้ามี)</summary>
+                <summary style="cursor:pointer; font-size:12.5px; color:#94a3b8;">➕ ลิงก์เว็บไซต์ / Shopee (ถ้ามี)</summary>
                 <div style="margin-top:10px;">
-                  <div class="form-row">
-                    <div class="form-group compact">
-                      <label>🎵 TikTok</label>
-                      <input type="text" id="brandTiktokUrl" placeholder="https://tiktok.com/@..." />
-                    </div>
-                    <div class="form-group compact">
-                      <label>📸 Instagram</label>
-                      <input type="text" id="brandIgUrl" placeholder="https://instagram.com/..." />
-                    </div>
-                  </div>
                   <div class="form-row">
                     <div class="form-group compact" style="margin-bottom:0;">
                       <label>🌐 เว็บไซต์</label>
@@ -436,10 +437,10 @@
               <hr style="border:none; border-top:1px solid rgba(255,255,255,0.08); margin:14px 0;" />
 
               <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">
-                <h4 style="font-size:14px; color:#a5b4fc; margin:0;">🔌 เชื่อมต่อ Facebook Token (โพสต์ตรงขึ้นเพจ)</h4>
+                <h4 style="font-size:14px; color:#a5b4fc; margin:0;">🔌 เชื่อมต่อโพสต์อัตโนมัติ (Facebook + Instagram + TikTok)</h4>
                 <div style="display:flex; gap:6px;">
-                  <a href="https://developers.facebook.com/tools/explorer/" target="_blank" class="btn-secondary btn-sm" style="text-decoration:none;">🔗 ขอ Token</a>
-                  <button type="button" class="btn-primary btn-sm" onclick="handleAutoDetectFbPage()">🔍 ดึงเพจ & เชื่อมต่อ</button>
+                  <a href="https://developers.facebook.com/tools/explorer/" target="_blank" class="btn-secondary btn-sm" style="text-decoration:none;">🔗 ขอ Meta Token</a>
+                  <button type="button" class="btn-primary btn-sm" onclick="handleAutoDetectFbPage()">🔍 ดึงเพจ FB + IG อัตโนมัติ</button>
                 </div>
               </div>
 
@@ -447,8 +448,8 @@
 
               <div class="form-row">
                 <div class="form-group">
-                  <label>Facebook Access Token *</label>
-                  <input type="password" id="brandFbToken" placeholder="วางรหัส EAA... แล้วกดดึงเพจ" />
+                  <label>Facebook / Meta Access Token *</label>
+                  <input type="password" id="brandFbToken" placeholder="วางรหัส EAA... (ใช้โพสต์ทั้ง FB และ IG)" />
                 </div>
                 <div class="form-group">
                   <label>Facebook Page ID</label>
@@ -456,11 +457,26 @@
                 </div>
               </div>
 
+              <div class="form-row">
+                <div class="form-group">
+                  <label>📸 Instagram Business Account ID (ดึงให้อัตโนมัติเมื่อผูกกับเพจ FB)</label>
+                  <input type="text" id="brandIgAccountId" placeholder="เช่น 17841444438745940" />
+                </div>
+                <div class="form-group">
+                  <label>🎵 TikTok Access Token หรือ Webhook URL (ส่งโพสต์เข้า TikTok)</label>
+                  <input type="password" id="brandTiktokToken" placeholder="วาง TikTok Token (หรือเว้นว่างหากใช้ Webhook ด้านล่าง)" />
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label>⚡ Automation Webhook URL สำหรับ TikTok / IG (Make.com / n8n — ถ้ามี)</label>
+                <input type="text" id="brandWebhookUrl" placeholder="https://hook.eu1.make.com/... (ใช้เสริมกรณีส่งเข้า TikTok)" />
+              </div>
+
               <div id="fbPagesPickerRow" class="form-group hidden">
                 <label>เลือกเพจ:</label>
                 <select id="fbPageSelectDropdown" onchange="handleSelectDetectedFbPage(this.value)"></select>
               </div>
-              <input type="hidden" id="brandWebhookUrl" value="" />
 
               <div class="form-actions split">
                 <button type="submit" class="btn-primary">💾 บันทึกข้อมูลเพจ</button>

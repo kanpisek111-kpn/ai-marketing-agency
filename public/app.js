@@ -2109,6 +2109,10 @@ function renderBrandChannelsAndPublishLogs() {
   document.getElementById("brandShopUrl").value = b.shopUrl || "";
   document.getElementById("brandFbPageId").value = b.fbPageId || "";
   document.getElementById("brandFbToken").value = b.fbPageAccessToken || "";
+  const igAccEl = document.getElementById("brandIgAccountId");
+  if (igAccEl) igAccEl.value = b.igAccountId || "";
+  const ttTokEl = document.getElementById("brandTiktokToken");
+  if (ttTokEl) ttTokEl.value = b.tiktokAccessToken || "";
   document.getElementById("brandWebhookUrl").value = b.automationWebhookUrl || "";
 
   const logContainer = document.getElementById("publishLogsContainer");
@@ -2150,6 +2154,8 @@ async function handleSaveBrandProfile(e) {
     shopUrl: document.getElementById("brandShopUrl").value.trim(),
     fbPageId: document.getElementById("brandFbPageId").value.trim(),
     fbPageAccessToken: document.getElementById("brandFbToken").value.trim(),
+    igAccountId: (document.getElementById("brandIgAccountId")?.value || "").trim(),
+    tiktokAccessToken: (document.getElementById("brandTiktokToken")?.value || "").trim(),
     automationWebhookUrl: document.getElementById("brandWebhookUrl").value.trim()
   };
 

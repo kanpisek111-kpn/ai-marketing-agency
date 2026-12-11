@@ -420,8 +420,8 @@ function generateCampaignVisualAssets(campaign = {}, brandProfile = {}) {
     },
     rawPhotoUrl: photo1,
     fbBannerImageUrl: campaign?.id ? `${getActiveBaseUrl()}/api/posters/${encodeURIComponent(campaign.id)}.png` : photo1,
-    igSquareImageUrl: campaign?.id ? `${getActiveBaseUrl()}/api/posters/${encodeURIComponent(campaign.id)}.png` : photo2,
-    tiktokVerticalImageUrl: photo3,
+    igSquareImageUrl: campaign?.id ? `${getActiveBaseUrl()}/api/posters/${encodeURIComponent(campaign.id)}.jpg` : photo2,
+    tiktokVerticalImageUrl: campaign?.id ? `${getActiveBaseUrl()}/api/posters/${encodeURIComponent(campaign.id)}.jpg` : photo3,
     primaryImageUrl: campaign?.id ? `${getActiveBaseUrl()}/api/posters/${encodeURIComponent(campaign.id)}.png` : photo1,
     canva: {
       connected: true,

@@ -24,6 +24,11 @@ const {
   buildAgentConnectedToolsOutput
 } = require("./src/agentIntegrations");
 const {
+  getDefaultBrandKit,
+  renderBrandPosterPng,
+  clearPosterCache
+} = require("./src/posterDesigner");
+const {
   getLeadMagnetUrl,
   getSalesCloserKit,
   getMetaAdsBlueprint,
@@ -90,7 +95,7 @@ function parseBody(req) {
     let body = "";
     req.on("data", (chunk) => {
       body += chunk.toString("utf8");
-      if (body.length > 5 * 1024 * 1024) {
+      if (body.length > 12 * 1024 * 1024) {
         reject(new Error("Payload too large"));
       }
     });
@@ -663,7 +668,11 @@ function serveStaticFile(req, res) {
       ".js": "application/javascript; charset=utf-8",
       ".json": "application/json; charset=utf-8",
       ".svg": "image/svg+xml",
-      ".png": "image/png"
+      ".png": "image/png",
+      ".jpg": "image/jpeg",
+      ".jpeg": "image/jpeg",
+      ".webp": "image/webp",
+      ".ttf": "font/ttf"
     };
     res.writeHead(200, { "Content-Type": mimeTypes[ext] || "application/octet-stream" });
     res.end(content);
@@ -801,6 +810,157 @@ const server = http.createServer(async (req, res) => {
           requireLineApproval: c.requireLineApproval
         })),
         scheduler: db.settings.scheduler
+      });
+    }
+
+    // 0.3 โปสเตอร์กราฟิกภาษาไทยสดแบบ Live Preview (GET /api/posters/preview.png)
+    if (pathname === "/api/posters/preview.png" && req.method === "GET") {
+      const brandId = parsedUrl.searchParams.get("brandId") || db.settings.activeBrandId;
+      const theme = parsedUrl.searchParams.get("theme") || null;
+      const headline = parsedUrl.searchParams.get("headline") || null;
+      const photoIdx = parsedUrl.searchParams.get("photoIdx");
+
+      const brand =
+        (db.brandProfiles || []).find((b) => b.id === brandId) ||
+        db.brandProfiles[0] ||
+        {};
+
+      let overridePhotoUrl = null;
+      if (photoIdx !== null && photoIdx !== "" && Array.isArray(brand.brandKit?.realPhotos)) {
+        const idx = parseInt(photoIdx, 10);
+        if (!Number.isNaN(idx) && brand.brandKit.realPhotos[idx]) {
+          overridePhotoUrl = brand.brandKit.realPhotos[idx];
+        }
+      }
+
+      const pngBuf = await renderBrandPosterPng({
+        brandProfile: brand,
+        overrideTheme: theme,
+        overrideHeadline: headline,
+        overridePhotoUrl,
+        cacheKey: null
+      });
+      res.writeHead(200, {
+        "Content-Type": "image/png",
+        "Cache-Control": "no-store",
+        "Access-Control-Allow-Origin": "*"
+      });
+      return res.end(pngBuf);
+    }
+
+    // 0.35 โปสเตอร์โฆษณาจริงของแต่ละแคมเปญ (ส่งเข้า LINE Flex Card & โพสต์ขึ้น Facebook จริง!)
+    if (pathname.startsWith("/api/posters/") && pathname.endsWith(".png") && req.method === "GET") {
+      const campaignId = decodeURIComponent(pathname.slice("/api/posters/".length, -4));
+      const campaign = (db.campaigns || []).find((c) => c.id === campaignId) || null;
+      const brand =
+        (db.brandProfiles || []).find((b) => b.id === (campaign?.brandId || db.settings.activeBrandId)) ||
+        db.brandProfiles[0] ||
+        {};
+
+      const pngBuf = await renderBrandPosterPng({
+        brandProfile: brand,
+        campaign,
+        cacheKey: campaign ? `camp_${campaign.id}` : null
+      });
+      res.writeHead(200, {
+        "Content-Type": "image/png",
+        "Cache-Control": "public, max-age=3600",
+        "Access-Control-Allow-Origin": "*"
+      });
+      return res.end(pngBuf);
+    }
+
+    // 0.4 จัดการ Brand Kit & คลังรูปผลงานจริงแยกตามเพจ (GET / POST /api/brands/brand-kit)
+    if (pathname === "/api/brands/brand-kit" && req.method === "GET") {
+      const brandId = parsedUrl.searchParams.get("brandId") || db.settings.activeBrandId;
+      const brand =
+        (db.brandProfiles || []).find((b) => b.id === brandId) ||
+        db.brandProfiles[0] ||
+        {};
+      return sendJSON(res, 200, {
+        ok: true,
+        brandId: brand.id,
+        brandName: brand.brandName,
+        brandKit: getDefaultBrandKit(brand)
+      });
+    }
+
+    if (pathname === "/api/brands/brand-kit" && req.method === "POST") {
+      const body = await parseBody(req);
+      const brand =
+        (db.brandProfiles || []).find((b) => b.id === (body.brandId || db.settings.activeBrandId)) ||
+        db.brandProfiles[0];
+      if (!brand) return sendJSON(res, 404, { error: "ไม่พบโปรเจกต์เพจนี้" });
+
+      const currentKit = getDefaultBrandKit(brand);
+      const incoming = body.brandKit || {};
+
+      brand.brandKit = {
+        ...currentKit,
+        ...incoming,
+        bullets: Array.isArray(incoming.bullets)
+          ? incoming.bullets.map((s) => String(s || "").trim()).filter(Boolean).slice(0, 3)
+          : currentKit.bullets,
+        realPhotos: Array.isArray(incoming.realPhotos)
+          ? incoming.realPhotos.filter(Boolean).slice(0, 12)
+          : currentKit.realPhotos
+      };
+
+      if (brand.brandKit.footerPhone) {
+        brand.contactPhone = brand.brandKit.footerPhone;
+      }
+
+      saveDB(db);
+      clearPosterCache();
+      broadcastEvent("brands_updated", { brandProfiles: db.brandProfiles });
+
+      return sendJSON(res, 200, {
+        ok: true,
+        brandKit: brand.brandKit,
+        brandProfiles: db.brandProfiles
+      });
+    }
+
+    // 0.45 เจนภาพพื้นหลัง AI สดใหม่ให้ตรงหัวข้อ (รองรับ Gemini Imagen / Pollinations ฟรี) แล้วเพิ่มเข้าคลังภาพของเพจ
+    if (pathname === "/api/posters/generate-ai-bg" && req.method === "POST") {
+      const body = await parseBody(req);
+      const brand =
+        (db.brandProfiles || []).find((b) => b.id === (body.brandId || db.settings.activeBrandId)) ||
+        db.brandProfiles[0];
+      if (!brand) return sendJSON(res, 404, { error: "ไม่พบโปรเจกต์เพจนี้" });
+
+      const promptText = String(body.prompt || "").trim() || `High-end commercial advertising photography for ${brand.brandName}, 8k photorealistic, warm lighting, no text, no watermark`;
+      const seed = Math.floor(Math.random() * 999999);
+      const pollinationsUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(promptText + ", photorealistic 8k commercial photography, no text, no watermark")}?width=1200&height=900&nologo=true&seed=${seed}`;
+
+      let savedPhotoData = pollinationsUrl;
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 25000);
+        const imgRes = await fetch(pollinationsUrl, { signal: controller.signal });
+        clearTimeout(timer);
+        if (imgRes.ok) {
+          const buf = Buffer.from(await imgRes.arrayBuffer());
+          if (buf.length > 5000) {
+            const ct = (imgRes.headers.get("content-type") || "image/jpeg").split(";")[0];
+            savedPhotoData = `data:${ct};base64,${buf.toString("base64")}`;
+          }
+        }
+      } catch (e) {
+        console.warn("[AI BG Gen] Fallback to URL:", e.message);
+      }
+
+      const kit = getDefaultBrandKit(brand);
+      kit.realPhotos = [savedPhotoData, ...(kit.realPhotos || [])].slice(0, 12);
+      brand.brandKit = kit;
+      saveDB(db);
+      clearPosterCache();
+
+      return sendJSON(res, 200, {
+        ok: true,
+        photoUrl: savedPhotoData,
+        brandKit: brand.brandKit,
+        brandProfiles: db.brandProfiles
       });
     }
 

@@ -245,6 +245,7 @@ function renderAll() {
   safeRun("renderLineSettingsAndLogs", renderLineSettingsAndLogs);
   safeRun("renderLLMSettings", renderLLMSettings);
   safeRun("loadGrowthHub", loadGrowthHub);
+  safeRun("loadGraphicStudio", loadGraphicStudio);
 }
 
 async function handleSendStatusReportToLine() {
@@ -957,7 +958,7 @@ function getCampaignGraphicData(campaign) {
   const b2 = parts[1] || `งานเนี๊ยบ ตรงปก คุมงบได้จริง ไม่บานปลาย`;
   const b3 = parts[2] || `ปรึกษาและประเมินราคาฟรี! (${goal})`;
 
-  const phone = brief.channels?.contactPhone || activeBrand.contactPhone || "088-7888-446";
+  const phone = brief.channels?.contactPhone || activeBrand.contactPhone || "061-579-5630";
   const lineRaw = brief.channels?.lineUrl || activeBrand.lineUrl || "@742srmne";
   const lineLabel = lineRaw.includes("@")
     ? "@" + lineRaw.split("@").pop()
@@ -3615,5 +3616,288 @@ async function handleSendCrmFollowUpToLine() {
     showToast("✅ ส่งรายงานแจ้งเตือนติดตามลูกค้าเข้า LINE OA เรียบร้อยแล้ว!");
   } catch (err) {
     showToast("❌ " + err.message);
+  }
+}
+
+// ==========================================
+// 🎨 AI GRAPHIC STUDIO PRO & BRAND KIT
+// ==========================================
+let currentBrandKit = null;
+let studioSelectedPhotoIdx = "";
+
+async function loadGraphicStudio() {
+  try {
+    const brandId = appState.settings?.activeBrandId || "";
+    const res = await fetch(`/api/brands/brand-kit?brandId=${encodeURIComponent(brandId)}`);
+    if (!res.ok) return;
+    const data = await res.json();
+    currentBrandKit = data.brandKit || {};
+    studioSelectedPhotoIdx = "";
+
+    const labelEl = document.getElementById("studioBrandLabel");
+    if (labelEl) {
+      labelEl.textContent = `กำลังออกแบบโปสเตอร์ให้เพจ: ${data.brandName || "เพจหลัก"} (ส่งเข้า LINE และ Facebook จริง)`;
+    }
+
+    const setVal = (id, v) => {
+      const el = document.getElementById(id);
+      if (el && v !== undefined) el.value = v;
+    };
+    setVal("bkBadgeText", currentBrandKit.badgeText || "");
+    setVal("bkPromoBadge", currentBrandKit.promoBadge || "");
+    setVal("bkPriceHighlight", currentBrandKit.priceHighlight || "");
+    setVal("bkCtaText", currentBrandKit.ctaText || "");
+    setVal("bkFooterPhone", currentBrandKit.footerPhone || "");
+    setVal("bkFooterLine", currentBrandKit.footerLine || "");
+    setVal("bkBullets", (currentBrandKit.bullets || []).join("\n"));
+    setVal("bkPrimaryColor", currentBrandKit.primaryColor || "#0b132b");
+    setVal("bkAccentColor", currentBrandKit.accentColor || "#d4af37");
+    setVal("bkThemeStyle", currentBrandKit.themeStyle || "luxury_editorial");
+
+    renderStudioRealPhotosGrid();
+    refreshStudioPosterPreview();
+  } catch (err) {
+    console.warn("loadGraphicStudio error:", err.message);
+  }
+}
+
+function refreshStudioPosterPreview(overrideTheme = null) {
+  const imgEl = document.getElementById("studioPosterPreviewImg");
+  const dlEl = document.getElementById("studioDownloadLink");
+  if (!imgEl) return;
+
+  const brandId = appState.settings?.activeBrandId || "";
+  const theme = overrideTheme || document.getElementById("bkThemeStyle")?.value || currentBrandKit?.themeStyle || "";
+  const headline = (document.getElementById("studioTestHeadline")?.value || "").trim();
+
+  const params = new URLSearchParams();
+  if (brandId) params.set("brandId", brandId);
+  if (theme) params.set("theme", theme);
+  if (headline) params.set("headline", headline);
+  if (studioSelectedPhotoIdx !== "") params.set("photoIdx", studioSelectedPhotoIdx);
+  params.set("t", String(Date.now()));
+
+  const url = `/api/posters/preview.png?${params.toString()}`;
+  imgEl.src = url;
+  if (dlEl) {
+    dlEl.href = url;
+    dlEl.download = `poster-${brandId || "kpn"}.png`;
+  }
+}
+
+async function handleStudioSelectTheme(themeKey) {
+  const sel = document.getElementById("bkThemeStyle");
+  if (sel) sel.value = themeKey;
+  if (currentBrandKit) currentBrandKit.themeStyle = themeKey;
+  refreshStudioPosterPreview(themeKey);
+  showToast(`🎨 สลับสไตล์โปสเตอร์เป็น "${themeKey}" แล้ว (กดบันทึก Brand Kit เพื่อใช้เป็นค่าประจำเพจนี้)`);
+}
+
+async function handleSaveBrandKit(e) {
+  if (e) e.preventDefault();
+  const brandId = appState.settings?.activeBrandId || "";
+  const bulletsRaw = (document.getElementById("bkBullets")?.value || "")
+    .split("\n")
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, 3);
+
+  const brandKit = {
+    ...(currentBrandKit || {}),
+    badgeText: document.getElementById("bkBadgeText")?.value.trim() || "",
+    promoBadge: document.getElementById("bkPromoBadge")?.value.trim() || "",
+    priceHighlight: document.getElementById("bkPriceHighlight")?.value.trim() || "",
+    ctaText: document.getElementById("bkCtaText")?.value.trim() || "",
+    footerPhone: document.getElementById("bkFooterPhone")?.value.trim() || "",
+    footerLine: document.getElementById("bkFooterLine")?.value.trim() || "",
+    bullets: bulletsRaw,
+    primaryColor: document.getElementById("bkPrimaryColor")?.value || "#0b132b",
+    accentColor: document.getElementById("bkAccentColor")?.value || "#d4af37",
+    themeStyle: document.getElementById("bkThemeStyle")?.value || "luxury_editorial"
+  };
+
+  try {
+    const res = await fetch("/api/brands/brand-kit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ brandId, brandKit })
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) throw new Error(data.error || "บันทึกไม่สำเร็จ");
+    currentBrandKit = data.brandKit;
+    if (data.brandProfiles) appState.brandProfiles = data.brandProfiles;
+    refreshStudioPosterPreview();
+    showToast("✅ บันทึก Brand Kit และอัปเดตโปสเตอร์เรียบร้อยแล้ว!");
+  } catch (err) {
+    showToast("❌ บันทึก Brand Kit ไม่สำเร็จ: " + err.message);
+  }
+}
+
+function compressImageFileToDataUri(file, maxWidth = 1200, quality = 0.82) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, maxWidth / Math.max(img.width, img.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const mime = file.type === "image/png" ? "image/png" : "image/jpeg";
+        resolve(canvas.toDataURL(mime, quality));
+      };
+      img.onerror = () => resolve(reader.result);
+      img.src = reader.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+async function handleUploadBrandLogo(event) {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  try {
+    showToast("🏷️ กำลังอัปโหลดโลโก้เพจ...");
+    const dataUri = await compressImageFileToDataUri(file, 400, 0.9);
+    const brandId = appState.settings?.activeBrandId || "";
+    const res = await fetch("/api/brands/brand-kit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        brandId,
+        brandKit: { ...(currentBrandKit || {}), logoUrl: dataUri }
+      })
+    });
+    const data = await res.json();
+    if (data.brandKit) {
+      currentBrandKit = data.brandKit;
+      refreshStudioPosterPreview();
+      showToast("✅ อัปโหลดโลโก้เพจเรียบร้อย! โลโก้แสดงบนโปสเตอร์แล้ว");
+    }
+  } catch (err) {
+    showToast("❌ อัปโหลดโลโก้ไม่สำเร็จ: " + err.message);
+  }
+  event.target.value = "";
+}
+
+async function handleUploadRealPhotos(event) {
+  const files = [...(event.target.files || [])].slice(0, 6);
+  if (files.length === 0) return;
+  try {
+    showToast(`📸 กำลังอัปโหลดรูปจริง ${files.length} รูปเข้าคลังของเพจ...`);
+    const uploaded = [];
+    for (const f of files) {
+      uploaded.push(await compressImageFileToDataUri(f, 1200, 0.82));
+    }
+    const brandId = appState.settings?.activeBrandId || "";
+    const existing = Array.isArray(currentBrandKit?.realPhotos) ? currentBrandKit.realPhotos : [];
+    const merged = [...uploaded, ...existing].slice(0, 12);
+    const res = await fetch("/api/brands/brand-kit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        brandId,
+        brandKit: { ...(currentBrandKit || {}), realPhotos: merged }
+      })
+    });
+    const data = await res.json();
+    if (data.brandKit) {
+      currentBrandKit = data.brandKit;
+      studioSelectedPhotoIdx = "0";
+      renderStudioRealPhotosGrid();
+      refreshStudioPosterPreview();
+      showToast(`✅ เพิ่มรูปจริง ${uploaded.length} รูปเรียบร้อย! AI จะหยิบรูปจริงเหล่านี้ไปแต่งโปสเตอร์อัตโนมัติ`);
+    }
+  } catch (err) {
+    showToast("❌ อัปโหลดรูปไม่สำเร็จ: " + err.message);
+  }
+  event.target.value = "";
+}
+
+function renderStudioRealPhotosGrid() {
+  const grid = document.getElementById("studioRealPhotosGrid");
+  if (!grid) return;
+  const photos = Array.isArray(currentBrandKit?.realPhotos) ? currentBrandKit.realPhotos : [];
+  if (photos.length === 0) {
+    grid.innerHTML = `<div style="grid-column:1/-1; font-size:12px; color:#94a3b8; background:rgba(15,23,42,0.5); border:1px dashed rgba(255,255,255,0.14); border-radius:9px; padding:12px; text-align:center;">ยังไม่มีรูปที่อัปโหลดเอง (ตอนนี้ระบบใช้ภาพ 8K ประจำเพจให้อัตโนมัติ — กด "+ อัปโหลดรูปจริง" เพื่อใช้รูปงานจริงของร้านคุณ!)</div>`;
+    return;
+  }
+
+  grid.innerHTML = photos
+    .map((src, idx) => {
+      const isSelected = String(studioSelectedPhotoIdx) === String(idx);
+      return `
+        <div style="position:relative; border-radius:9px; overflow:hidden; aspect-ratio:1/1; border:2px solid ${isSelected ? "#10b981" : "rgba(255,255,255,0.12)"}; cursor:pointer;" onclick="studioSelectedPhotoIdx='${idx}'; renderStudioRealPhotosGrid(); refreshStudioPosterPreview();">
+          <img src="${src}" alt="Real photo ${idx + 1}" style="width:100%; height:100%; object-fit:cover; display:block;" />
+          <button type="button" onclick="event.stopPropagation(); handleDeleteRealPhoto(${idx});" title="ลบรูปนี้" style="position:absolute; top:4px; right:4px; background:rgba(15,23,42,0.85); color:#fca5a5; border:none; border-radius:6px; width:22px; height:22px; font-size:11px; cursor:pointer;">✕</button>
+        </div>
+      `;
+    })
+    .join("");
+}
+
+async function handleDeleteRealPhoto(idx) {
+  const photos = [...(currentBrandKit?.realPhotos || [])];
+  photos.splice(idx, 1);
+  const brandId = appState.settings?.activeBrandId || "";
+  try {
+    const res = await fetch("/api/brands/brand-kit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        brandId,
+        brandKit: { ...(currentBrandKit || {}), realPhotos: photos }
+      })
+    });
+    const data = await res.json();
+    if (data.brandKit) {
+      currentBrandKit = data.brandKit;
+      studioSelectedPhotoIdx = "";
+      renderStudioRealPhotosGrid();
+      refreshStudioPosterPreview();
+      showToast("🗑️ ลบรูปออกจากคลังแล้ว");
+    }
+  } catch (err) {
+    showToast("❌ ลบรูปไม่สำเร็จ: " + err.message);
+  }
+}
+
+async function handleGenerateFreshAiBackground() {
+  const btn = document.getElementById("btnGenAiBg");
+  const promptInput = document.getElementById("studioAiBgPrompt");
+  const prompt = (promptInput?.value || "").trim();
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "⏳ กำลังเจนภาพ AI...";
+  }
+  showToast("✨ กำลังสั่ง AI เจนภาพพื้นหลังใหม่ความละเอียดสูง...");
+  try {
+    const res = await fetch("/api/posters/generate-ai-bg", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        brandId: appState.settings?.activeBrandId || "",
+        prompt
+      })
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) throw new Error(data.error || "เจนภาพไม่สำเร็จ");
+    if (data.brandKit) {
+      currentBrandKit = data.brandKit;
+      studioSelectedPhotoIdx = "0";
+      renderStudioRealPhotosGrid();
+      refreshStudioPosterPreview();
+      showToast("🎉 เจนภาพพื้นหลัง AI สดใหม่และประกอบเป็นโปสเตอร์เรียบร้อย!");
+    }
+  } catch (err) {
+    showToast("❌ เจนภาพไม่สำเร็จ: " + err.message);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "✨ เจนภาพ AI";
+    }
   }
 }

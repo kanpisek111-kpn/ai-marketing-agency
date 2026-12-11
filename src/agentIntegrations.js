@@ -120,7 +120,15 @@ const CLEAN_UNWATERMARKED_PHOTOS = {
       ...catalog.entryway
     ];
   },
-  construction: [
+  get construction() {
+    const base = getActiveBaseUrl();
+    return [
+      `${base}/images/construction/thai_modern_house_chiangmai.jpg`,
+      "https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=1200&q=90",
+      "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1200&q=90"
+    ];
+  },
+  _oldConstruction: [
     "https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=1200&q=90",
     "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1200&q=90",
     "https://images.unsplash.com/photo-1512917774080-9991f1c4c750?auto=format&fit=crop&w=1200&q=90",
@@ -136,7 +144,15 @@ const CLEAN_UNWATERMARKED_PHOTOS = {
     "https://images.unsplash.com/photo-1548036328-c9fa89d128fa?auto=format&fit=crop&w=1200&q=90",
     "https://images.unsplash.com/photo-1590874103328-eac38a683ce7?auto=format&fit=crop&w=1200&q=90"
   ],
-  pet: [
+  get pet() {
+    const base = getActiveBaseUrl();
+    return [
+      `${base}/images/pet/cozy_dog_bed_minimal.jpg`,
+      "https://images.unsplash.com/photo-1583511655857-d19b40a7a54e?auto=format&fit=crop&w=1200&q=90",
+      "https://images.unsplash.com/photo-1548199973-03cce0bbc87b?auto=format&fit=crop&w=1200&q=90"
+    ];
+  },
+  _oldPet: [
     "https://images.unsplash.com/photo-1583511655857-d19b40a7a54e?auto=format&fit=crop&w=1200&q=90",
     "https://images.unsplash.com/photo-1548199973-03cce0bbc87b?auto=format&fit=crop&w=1200&q=90",
     "https://images.unsplash.com/photo-1518717758536-85ae29035b6d?auto=format&fit=crop&w=1200&q=90",
@@ -402,10 +418,11 @@ function generateCampaignVisualAssets(campaign = {}, brandProfile = {}) {
       imagePrompt: googleFlowImagePrompt,
       videoPrompt: googleFlowVideoPrompt
     },
-    fbBannerImageUrl: photo1,
-    igSquareImageUrl: photo2,
+    rawPhotoUrl: photo1,
+    fbBannerImageUrl: campaign?.id ? `${getActiveBaseUrl()}/api/posters/${encodeURIComponent(campaign.id)}.png` : photo1,
+    igSquareImageUrl: campaign?.id ? `${getActiveBaseUrl()}/api/posters/${encodeURIComponent(campaign.id)}.png` : photo2,
     tiktokVerticalImageUrl: photo3,
-    primaryImageUrl: photo1,
+    primaryImageUrl: campaign?.id ? `${getActiveBaseUrl()}/api/posters/${encodeURIComponent(campaign.id)}.png` : photo1,
     canva: {
       connected: true,
       fbTemplateUrl: canvaFbTemplateUrl,

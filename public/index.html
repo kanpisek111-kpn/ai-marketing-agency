@@ -38,6 +38,14 @@
           </div>
         </button>
 
+        <button class="nav-item" data-tab="studio" onclick="switchMainTab('studio'); loadGraphicStudio();">
+          <span class="nav-icon">🎨</span>
+          <div class="nav-text">
+            <strong>AI Graphic Studio Pro</strong>
+            <small>โปสเตอร์สวย • Brand Kit • คลังรูปจริง</small>
+          </div>
+        </button>
+
         <button class="nav-item" data-tab="channels" onclick="switchMainTab('channels')">
           <span class="nav-icon">🌐</span>
           <div class="nav-text">
@@ -793,6 +801,150 @@
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
               <a href="https://aistudio.google.com/apikey" target="_blank" class="btn-primary btn-sm" style="text-decoration:none; background:linear-gradient(135deg,#8b5cf6,#6366f1); border:none;">🔑 ขอ Gemini API Key ฟรี</a>
               <button type="button" class="btn-secondary btn-sm" onclick="switchMainTab('settings')">⚙️ ไปหน้าวาง API Key</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= TAB 8: AI GRAPHIC STUDIO PRO & BRAND KIT ================= -->
+      <section id="tab-studio" class="tab-panel">
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(360px, 1fr)); gap:18px; align-items:start;">
+          <!-- Left: Live Rendered Thai Poster Preview -->
+          <div class="card" style="border:1px solid rgba(212,175,55,0.4); background:rgba(15,23,42,0.92);">
+            <div class="card-header" style="margin-bottom:12px;">
+              <div>
+                <h3 style="margin:0; font-size:16px; color:#fde68a;">🎨 ตัวอย่างโปสเตอร์จริง (1200×1200 PNG)</h3>
+                <small id="studioBrandLabel" style="color:#94a3b8;">ภาพนี้คือภาพจริงที่จะส่งเข้า LINE และโพสต์ขึ้น Facebook อัตโนมัติ</small>
+              </div>
+              <a id="studioDownloadLink" href="/api/posters/preview.png" download="kpn-poster.png" class="btn-primary btn-sm" style="text-decoration:none; border-radius:8px;">⬇️ ดาวน์โหลด PNG</a>
+            </div>
+
+            <div style="position:relative; border-radius:14px; overflow:hidden; background:#090d16; border:1px solid rgba(255,255,255,0.12); aspect-ratio:1/1; display:flex; align-items:center; justify-content:center;">
+              <img id="studioPosterPreviewImg" src="/api/posters/preview.png" alt="AI Poster Preview" style="width:100%; height:100%; object-fit:contain; display:block;" />
+            </div>
+
+            <div style="margin-top:12px;">
+              <label style="font-size:12px; color:#94a3b8; display:block; margin-bottom:6px;">สลับสไตล์กราฟิก (4 ธีมระดับเอเจนซี่):</label>
+              <div style="display:grid; grid-template-columns:repeat(2, 1fr); gap:8px; margin-bottom:12px;">
+                <button type="button" class="btn-secondary btn-sm" onclick="handleStudioSelectTheme('luxury_editorial')">👑 Luxury (บิ้วอิน)</button>
+                <button type="button" class="btn-secondary btn-sm" onclick="handleStudioSelectTheme('clean_trust')">🏗️ Clean Trust (สร้างบ้าน)</button>
+                <button type="button" class="btn-secondary btn-sm" onclick="handleStudioSelectTheme('cozy_cute')">🐶 Cozy Cute (น้องหมา)</button>
+                <button type="button" class="btn-secondary btn-sm" onclick="handleStudioSelectTheme('promo_impact')">🔥 Promo Impact (โปรเดือด)</button>
+              </div>
+
+              <label style="font-size:12px; color:#94a3b8; display:block; margin-bottom:4px;">ลองพิมพ์พาดหัวโปสเตอร์เพื่อดูตัวอย่างสด:</label>
+              <div style="display:flex; gap:8px;">
+                <input type="text" id="studioTestHeadline" placeholder="เช่น โปรพิเศษเดือนนี้! ฟรีวัดพื้นที่ + ฟรีแบบ 3D" style="flex:1; padding:8px 10px; border-radius:8px; background:#0f172a; border:1px solid rgba(255,255,255,0.16); color:#f8fafc; font-size:13px;" />
+                <button type="button" class="btn-primary btn-sm" onclick="refreshStudioPosterPreview()">🔄 อัปเดตภาพ</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right: Brand Kit Editor + Real Photo Library + AI Background Generator -->
+          <div style="display:flex; flex-direction:column; gap:16px;">
+            <!-- Brand Kit Form -->
+            <div class="card" style="border:1px solid rgba(99,102,241,0.35);">
+              <div class="card-header" style="margin-bottom:12px;">
+                <div>
+                  <h3 style="margin:0; font-size:15.5px; color:#c7d2fe;">🪪 ตั้งค่า Brand Kit ประจำเพจนี้ (ข้อมูลตรงเพจ 100%)</h3>
+                  <small style="color:#94a3b8;">AI จะดึงชื่อแบรนด์ ป้ายโปร ราคา จุดเด่น และเบอร์โทรจากตรงนี้ไปแต่งรูปทุกครั้ง</small>
+                </div>
+              </div>
+
+              <form id="brandKitForm" onsubmit="handleSaveBrandKit(event)">
+                <div class="form-row">
+                  <div class="form-group">
+                    <label>ชื่อแบรนด์มุมซ้ายบนโปสเตอร์</label>
+                    <input type="text" id="bkBadgeText" placeholder="เช่น KPN บิ้วอิน เชียงใหม่" />
+                  </div>
+                  <div class="form-group">
+                    <label>ป้ายโปรโมชันมุมขวาบน</label>
+                    <input type="text" id="bkPromoBadge" placeholder="เช่น ฟรีวัดพื้นที่ + ฟรีแบบ 3D" />
+                  </div>
+                </div>
+
+                <div class="form-row">
+                  <div class="form-group">
+                    <label>ข้อความไฮไลต์ราคา / ข้อเสนอเด่น</label>
+                    <input type="text" id="bkPriceHighlight" placeholder="เช่น งบไม่เกิน 1 ล้าน • ช่วยยื่นกู้ฟรี" />
+                  </div>
+                  <div class="form-group">
+                    <label>ข้อความปุ่ม CTA ด้านล่าง</label>
+                    <input type="text" id="bkCtaText" placeholder="เช่น ทักแชทประเมินราคาฟรี" />
+                  </div>
+                </div>
+
+                <div class="form-row">
+                  <div class="form-group">
+                    <label>เบอร์โทรจริงของเพจนี้</label>
+                    <input type="text" id="bkFooterPhone" placeholder="เช่น 061-579-5630" />
+                  </div>
+                  <div class="form-group">
+                    <label>LINE ID / ช่องทางแชทบนโปสเตอร์</label>
+                    <input type="text" id="bkFooterLine" placeholder="เช่น @742srmne หรือ LINE: kanpisek" />
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label>จุดเด่น 3 ข้อบนโปสเตอร์ (แยกบรรทัดละ 1 ข้อ)</label>
+                  <textarea id="bkBullets" rows="3" placeholder="บรรทัดที่ 1&#10;บรรทัดที่ 2&#10;บรรทัดที่ 3"></textarea>
+                </div>
+
+                <div class="form-row">
+                  <div class="form-group">
+                    <label>สีหลักแบรนด์ (Primary)</label>
+                    <input type="color" id="bkPrimaryColor" value="#0b132b" style="height:38px; padding:2px;" />
+                  </div>
+                  <div class="form-group">
+                    <label>สีเน้นป้าย/ปุ่ม (Accent)</label>
+                    <input type="color" id="bkAccentColor" value="#d4af37" style="height:38px; padding:2px;" />
+                  </div>
+                  <div class="form-group">
+                    <label>ธีมกราฟิกเริ่มต้น</label>
+                    <select id="bkThemeStyle">
+                      <option value="luxury_editorial">👑 Luxury Editorial</option>
+                      <option value="clean_trust">🏗️ Clean Trust</option>
+                      <option value="cozy_cute">🐶 Cozy Cute</option>
+                      <option value="promo_impact">🔥 Promo Impact</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:6px;">
+                  <button type="submit" class="btn-primary" style="flex:1; border-radius:10px;">💾 บันทึก Brand Kit & อัปเดตโปสเตอร์</button>
+                  <label class="btn-secondary btn-sm" style="cursor:pointer; margin:0; padding:10px 14px; border-radius:10px;">
+                    🏷️ อัปโหลดโลโก้เพจ
+                    <input type="file" accept="image/*" style="display:none;" onchange="handleUploadBrandLogo(event)" />
+                  </label>
+                </div>
+              </form>
+            </div>
+
+            <!-- Real Photo Library + AI Image Generator -->
+            <div class="card" style="border:1px solid rgba(16,185,129,0.35);">
+              <div class="card-header" style="margin-bottom:10px;">
+                <div>
+                  <h3 style="margin:0; font-size:15.5px; color:#6ee7b7;">📸 คลังรูปผลงานจริง / รูปสินค้าจริงของเพจนี้</h3>
+                  <small style="color:#94a3b8;">อัปโหลดรูปงานจริงของร้านคุณ เพื่อให้ AI หยิบไปแต่งโปสเตอร์ (คลิกรูปเพื่อลองใส่ในโปสเตอร์)</small>
+                </div>
+                <label class="btn-primary btn-sm" style="cursor:pointer; margin:0; border-radius:8px;">
+                  + อัปโหลดรูปจริง
+                  <input type="file" accept="image/*" multiple style="display:none;" onchange="handleUploadRealPhotos(event)" />
+                </label>
+              </div>
+
+              <div id="studioRealPhotosGrid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(96px, 1fr)); gap:8px; margin-bottom:12px;">
+                <!-- Rendered by JS -->
+              </div>
+
+              <!-- AI Fresh Background Generator -->
+              <div style="padding-top:10px; border-top:1px solid rgba(255,255,255,0.08);">
+                <label style="font-size:12px; font-weight:600; color:#c7d2fe; display:block; margin-bottom:6px;">✨ เจนภาพพื้นหลัง AI สดใหม่ตรงโจทย์ (เพิ่มเข้าคลังภาพทันที):</label>
+                <div style="display:flex; gap:8px;">
+                  <input type="text" id="studioAiBgPrompt" placeholder="เช่น Modern white Thai house Chiang Mai garden morning sunlight" style="flex:1; padding:8px 10px; border-radius:8px; background:#0f172a; border:1px solid rgba(255,255,255,0.16); color:#f8fafc; font-size:12.5px;" />
+                  <button type="button" id="btnGenAiBg" class="btn-primary btn-sm" style="background:linear-gradient(135deg,#8b5cf6,#6366f1); border:none; white-space:nowrap;" onclick="handleGenerateFreshAiBackground()">✨ เจนภาพ AI</button>
+                </div>
+              </div>
             </div>
           </div>
         </div>

@@ -126,8 +126,7 @@
       <div id="settingsSubNav" class="hidden" style="display:none; gap:8px; flex-wrap:wrap; margin-bottom:16px; background:rgba(15,23,42,0.75); border:1px solid rgba(255,255,255,0.08); border-radius:12px; padding:8px 12px;">
         <button type="button" class="btn-secondary btn-sm settings-sub-btn" data-subtab="settings" onclick="switchMainTab('settings')">🔑 สมอง AI & Cloud DB</button>
         <button type="button" class="btn-secondary btn-sm settings-sub-btn" data-subtab="channels" onclick="switchMainTab('channels')">📘 ผูกเพจ & FB Token</button>
-        <button type="button" class="btn-secondary btn-sm settings-sub-btn" data-subtab="line" onclick="switchMainTab('line')">📲 ตั้งค่า LINE & ประวัติส่ง</button>
-        <button type="button" class="btn-secondary btn-sm settings-sub-btn" data-subtab="agents" onclick="switchMainTab('agents')">🤖 ทีม AI 7 แผนก</button>
+        <button type="button" class="btn-secondary btn-sm settings-sub-btn" data-subtab="line" onclick="switchMainTab('line')">📲 LINE OA & ประวัติส่ง</button>
       </div>
 
       <!-- ================= TAB 1: COMMAND CENTER ================= -->
@@ -140,18 +139,7 @@
                 <span id="autopilotStatusPill" style="background:#10b981; color:#022c22; font-weight:700; font-size:10.5px; padding:2px 8px; border-radius:99px; letter-spacing:0.5px;">AUTOPILOT ON</span>
                 <h3 style="margin:0; font-size:16.5px; font-weight:700; color:#f8fafc;">ระบบรันออโต้ 24 ชม. (ปิดคอมก็ทำงานเอง)</h3>
               </div>
-              <p style="margin:0; font-size:13px; color:#cbd5e1; line-height:1.5;">GitHub Cloud จะปลุกเซิร์ฟเวอร์อัตโนมัติทุกเช้า 09:30 น. ให้ทีม AI 7 แผนกคิดคอนเทนต์ เจนรูป 8K และส่งเข้า LINE / โพสต์ขึ้นเพจเองทุกวัน</p>
-
-              <div style="display:flex; align-items:center; gap:6px; margin-top:10px; font-size:11.5px; color:#94a3b8; flex-wrap:wrap;">
-                <span style="color:#64748b;">ทีม AI ประจำการ:</span>
-                <span title="Aria - CMO" style="background:rgba(255,255,255,0.06); padding:2px 7px; border-radius:6px; color:#c7d2fe;">👑 Aria</span>
-                <span title="Marcus - Research" style="background:rgba(255,255,255,0.06); padding:2px 7px; border-radius:6px; color:#bae6fd;">🔍 Marcus</span>
-                <span title="Sophia - SEO" style="background:rgba(255,255,255,0.06); padding:2px 7px; border-radius:6px; color:#a7f3d0;">📈 Sophia</span>
-                <span title="Victor - Ads" style="background:rgba(255,255,255,0.06); padding:2px 7px; border-radius:6px; color:#fde68a;">🚀 Victor</span>
-                <span title="Chloe - Copywriter" style="background:rgba(255,255,255,0.06); padding:2px 7px; border-radius:6px; color:#fbcfe8;">✍️ Chloe</span>
-                <span title="Leo - Creative Designer" style="background:rgba(255,255,255,0.06); padding:2px 7px; border-radius:6px; color:#67e8f9;">🎨 Leo</span>
-                <span title="Namo - Scheduler & LINE" style="background:rgba(255,255,255,0.06); padding:2px 7px; border-radius:6px; color:#86efac;">📲 Namo</span>
-              </div>
+              <p style="margin:0; font-size:13px; color:#cbd5e1; line-height:1.5;">ปลุกเซิร์ฟเวอร์อัตโนมัติทุกเช้า 09:30 น. วิเคราะห์ตลาด+คู่แข่ง ออกแบบโปสเตอร์ภาษาไทย 1200×1200 และส่งเข้า LINE / โพสต์ขึ้น Facebook เองทุกวัน</p>
             </div>
 
             <div style="display:flex; gap:10px; flex-wrap:wrap;">
@@ -365,10 +353,10 @@
             </div>
             <div class="live-log-footer">
               <button class="btn-secondary btn-sm" onclick="handleTriggerSequentialPosting(null)">
-                📤 โพสต์ซ้ำทุกช่องทาง
+                📤 โพสต์ลงเพจอีกครั้ง
               </button>
-              <button class="btn-secondary btn-sm" style="background:rgba(139,92,246,0.22); border-color:rgba(139,92,246,0.5); color:#ddd6fe;" onclick="jumpToGraphicStudio()">
-                🎨 ดูรูปกราฟิก AI (3 รูป)
+              <button class="btn-secondary btn-sm" style="background:rgba(212,175,55,0.16); border-color:rgba(212,175,55,0.45); color:#fde68a;" onclick="switchMainTab('studio'); loadGraphicStudio();">
+                🎨 เปิด AI Graphic Studio Pro
               </button>
               <button class="btn-line btn-sm" onclick="triggerSendLiveStatusToLine()">
                 📡 ส่งเช็กสถานะเข้า LINE
@@ -376,80 +364,15 @@
             </div>
           </div>
         </div>
-
-        <!-- Visual Agent Workflow Pipeline (7 Nodes) -->
-        <div class="card pipeline-card">
-          <div class="card-header">
-            <div>
-              <h3>🔗 แผนผังการทำงานร่วมกันของทีม AI (Autonomous Workflow Pipeline)</h3>
-              <p class="card-sub">คลิกที่การ์ดของ Agent แต่ละตัวเพื่ออ่านผลงานของแผนกนั้นได้ทันที</p>
-            </div>
-            <div class="pipeline-legend">
-              <span><i class="dot-legend pending"></i> รอคิว</span>
-              <span><i class="dot-legend working"></i> กำลังคิดวิเคราะห์</span>
-              <span><i class="dot-legend completed"></i> เสร็จสมบูรณ์</span>
-            </div>
-          </div>
-
-          <div id="pipelineVisualizer" class="pipeline-visualizer">
-            <!-- Rendered dynamically by JS -->
-          </div>
-        </div>
-
-        <!-- Quick Preview of Selected Agent Output right inside Command Center -->
-        <div id="quickOutputPreviewCard" class="card quick-output-card">
-          <div class="card-header">
-            <div class="agent-preview-title">
-              <span id="previewAgentAvatar" class="agent-avatar-sm">👑</span>
-              <div>
-                <h3 id="previewAgentName">ผลงานจากทีม AI</h3>
-                <small id="previewAgentRole">เลือกคลิกที่ Agent ด้านบนเพื่อดูผลงานแต่ละแผนก</small>
-              </div>
-            </div>
-            <div class="header-actions">
-              <button class="btn-secondary btn-sm" onclick="copyCurrentPreviewOutput()">📋 คัดลอกผลงานนี้</button>
-              <button class="btn-secondary btn-sm" onclick="openRefineModal()">✨ สั่งแก้ไขเฉพาะแผนกนี้</button>
-              <button class="btn-primary btn-sm" onclick="openPublishModal()">📤 สั่งโพสต์ลงเพจ FB / IG / TikTok ทันที</button>
-              <button class="btn-secondary btn-sm" onclick="exportFullCampaignMarkdown()">📥 ดาวน์โหลด (.md)</button>
-            </div>
-          </div>
-          <div id="aiGraphicStudioContainer"></div>
-          <div id="quickOutputContent" class="markdown-body">
-            <!-- Rendered by JS -->
-          </div>
-        </div>
       </section>
 
-      <!-- ================= TAB 2: BRAND CHANNELS & AUTO-POST HUB ================= -->
+      <!-- ================= TAB 2: BRAND CHANNELS & FB TOKEN (CLEAN) ================= -->
       <section id="tab-channels" class="tab-panel">
-        <!-- How it works explanation banner -->
-        <div class="how-it-works-banner">
-          <h3>💡 ระบบนี้เข้าไปทำงานแทนเราบนเพจ Facebook / TikTok / IG ได้อย่างไร? (3 ระดับการทำงาน)</h3>
-          <div class="how-grid">
-            <div class="how-step">
-              <span class="how-num">ระดับที่ 1 (ทำงานทันที)</span>
-              <strong>🔗 ผูกลิงก์เพจเข้าสมอง AI ทั้ง 7 แผนก</strong>
-              <p>เพียงวางลิงก์เพจ FB, TikTok, IG, LINE OA ของคุณ AI จะดึงชื่อเพจและลิงก์ไปวางแผนยิงแอด ตั้งค่า SEO และแปะลิงก์จริงไว้ท้ายโพสต์ขายของให้อัตโนมัติทุกโพสต์</p>
-            </div>
-            <div class="how-step">
-              <span class="how-num">ระดับที่ 2 (โพสต์ตรงขึ้นเพจ FB)</span>
-              <strong>📘 โพสต์ขึ้นเพจ Facebook อัตโนมัติ (Graph API)</strong>
-              <p>ใส่ <code>Facebook Page ID</code> และ <code>Page Access Token</code> ด้านล่าง เมื่อกดปุ่ม <strong>"📤 สั่งโพสต์ลงเพจ"</strong> โปรแกรมจะยิงโพสต์ขึ้นหน้าเพจ Facebook ของคุณทันทีโดยไม่ต้องเปิดแอป!</p>
-            </div>
-            <div class="how-step">
-              <span class="how-num">ระดับที่ 3 (กระจายลง TikTok + IG + FB)</span>
-              <strong>⚡ เชื่อม Automation Webhook (Make / n8n / Zapier)</strong>
-              <p>สำหรับ TikTok และ IG สามารถนำลิงก์ Webhook จาก Make.com หรือ n8n มาวาง เพื่อให้พอกดปุ่มสั่งโพสต์ ระบบจะส่งทั้งแคปชัน สคริปต์ และสื่อไปลงครบทุกเพจพร้อมกัน!</p>
-            </div>
-          </div>
-        </div>
-
         <div class="command-grid">
           <!-- Left: Master Brand & Page Connection Form -->
           <div class="card">
             <div class="card-header">
-              <h3>🌐 ตั้งค่าข้อมูลเพจหลัก & เชื่อมต่อระบบโพสต์อัตโนมัติ</h3>
-              <button type="button" class="btn-reset-zero" onclick="handleResetToZeroNewPage()">🔄 เซต 0 เริ่มเพจใหม่</button>
+              <h3>📘 ตั้งค่าลิงก์เพจ & เชื่อมต่อ Facebook Token</h3>
             </div>
 
             <form id="brandProfileForm" onsubmit="handleSaveBrandProfile(event)">
@@ -457,11 +380,11 @@
               <div class="form-row">
                 <div class="form-group">
                   <label>ชื่อเพจ / ชื่อแบรนด์หลัก *</label>
-                  <input type="text" id="brandNameInput" required placeholder="เช่น Lumina Glow Official" />
+                  <input type="text" id="brandNameInput" required placeholder="เช่น KPN บิ้วอิน เชียงใหม่" />
                 </div>
                 <div class="form-group">
-                  <label>เบอร์โทร / ข้อมูลติดต่อประจำเพจ</label>
-                  <input type="text" id="brandPhoneInput" placeholder="เช่น 099-123-4567" />
+                  <label>เบอร์โทรติดต่อประจำเพจ</label>
+                  <input type="text" id="brandPhoneInput" placeholder="เช่น 061-579-5630" />
                 </div>
               </div>
 
@@ -471,40 +394,44 @@
                   <input type="text" id="brandFbUrl" placeholder="https://facebook.com/YourPage" />
                 </div>
                 <div class="form-group">
-                  <label>🎵 ลิงก์ช่อง TikTok</label>
-                  <input type="text" id="brandTiktokUrl" placeholder="https://tiktok.com/@yourchannel" />
-                </div>
-              </div>
-
-              <div class="form-row">
-                <div class="form-group">
-                  <label>📸 ลิงก์บัญชี Instagram</label>
-                  <input type="text" id="brandIgUrl" placeholder="https://instagram.com/yourbrand" />
-                </div>
-                <div class="form-group">
-                  <label>💬 ลิงก์ LINE OA (ลิงก์คลิกแอดเพื่อนปิดการขาย)</label>
+                  <label>💬 ลิงก์ LINE OA</label>
                   <input type="text" id="brandLineUrl" placeholder="https://lin.ee/xxxx" />
                 </div>
               </div>
 
-              <div class="form-row">
-                <div class="form-group">
-                  <label>🌐 ลิงก์เว็บไซต์หลัก (Website / Landing Page)</label>
-                  <input type="text" id="brandWebsiteUrl" placeholder="https://yourwebsite.com" />
+              <details style="margin-bottom:12px; background:rgba(15,23,42,0.5); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:8px 12px;">
+                <summary style="cursor:pointer; font-size:12.5px; color:#94a3b8;">➕ ลิงก์เสริม (TikTok / Instagram / เว็บไซต์ — ถ้ามี)</summary>
+                <div style="margin-top:10px;">
+                  <div class="form-row">
+                    <div class="form-group compact">
+                      <label>🎵 TikTok</label>
+                      <input type="text" id="brandTiktokUrl" placeholder="https://tiktok.com/@..." />
+                    </div>
+                    <div class="form-group compact">
+                      <label>📸 Instagram</label>
+                      <input type="text" id="brandIgUrl" placeholder="https://instagram.com/..." />
+                    </div>
+                  </div>
+                  <div class="form-row">
+                    <div class="form-group compact" style="margin-bottom:0;">
+                      <label>🌐 เว็บไซต์</label>
+                      <input type="text" id="brandWebsiteUrl" placeholder="https://..." />
+                    </div>
+                    <div class="form-group compact" style="margin-bottom:0;">
+                      <label>🛒 Shopee / Lazada</label>
+                      <input type="text" id="brandShopUrl" placeholder="https://..." />
+                    </div>
+                  </div>
                 </div>
-                <div class="form-group">
-                  <label>🛒 ลิงก์ร้าน Shopee / Lazada / TikTok Shop</label>
-                  <input type="text" id="brandShopUrl" placeholder="https://shopee.co.th/yourshop" />
-                </div>
-              </div>
+              </details>
 
-              <hr style="border:none; border-top:1px solid rgba(255,255,255,0.08); margin:16px 0;" />
+              <hr style="border:none; border-top:1px solid rgba(255,255,255,0.08); margin:14px 0;" />
 
-              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-                <h4 style="font-size:14px; color:#a5b4fc;">🔌 เชื่อมต่อ Facebook Page อัตโนมัติ (วิธีที่ 2: โพสต์ตรงขึ้นหน้าเพจทันที)</h4>
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">
+                <h4 style="font-size:14px; color:#a5b4fc; margin:0;">🔌 เชื่อมต่อ Facebook Token (โพสต์ตรงขึ้นเพจ)</h4>
                 <div style="display:flex; gap:6px;">
-                  <a href="https://developers.facebook.com/tools/explorer/" target="_blank" class="btn-secondary btn-sm" style="text-decoration:none;">🔗 1. เปิดหน้าขอ Token ฟรี</a>
-                  <button type="button" class="btn-primary btn-sm" onclick="handleAutoDetectFbPage()">🔍 2. ดึงเพจ & เชื่อมต่ออัตโนมัติ</button>
+                  <a href="https://developers.facebook.com/tools/explorer/" target="_blank" class="btn-secondary btn-sm" style="text-decoration:none;">🔗 ขอ Token</a>
+                  <button type="button" class="btn-primary btn-sm" onclick="handleAutoDetectFbPage()">🔍 ดึงเพจ & เชื่อมต่อ</button>
                 </div>
               </div>
 
@@ -512,54 +439,33 @@
 
               <div class="form-row">
                 <div class="form-group">
-                  <label>วางรหัส Facebook Access Token ที่นี่ *</label>
-                  <input type="password" id="brandFbToken" placeholder="วางรหัส EAA... แล้วกดปุ่ม '2. ดึงเพจ & เชื่อมต่ออัตโนมัติ'" />
+                  <label>Facebook Access Token *</label>
+                  <input type="password" id="brandFbToken" placeholder="วางรหัส EAA... แล้วกดดึงเพจ" />
                 </div>
                 <div class="form-group">
-                  <label>Facebook Page ID (ระบบดึงและบันทึกให้อัตโนมัติ)</label>
-                  <input type="text" id="brandFbPageId" placeholder="เช่น 102938475612345" />
+                  <label>Facebook Page ID</label>
+                  <input type="text" id="brandFbPageId" placeholder="เช่น 1226235303916599" />
                 </div>
               </div>
 
               <div id="fbPagesPickerRow" class="form-group hidden">
-                <label>พบหลายเพจในบัญชีของคุณ — เลือกเพจที่ต้องการให้บอทไปโพสต์:</label>
+                <label>เลือกเพจ:</label>
                 <select id="fbPageSelectDropdown" onchange="handleSelectDetectedFbPage(this.value)"></select>
               </div>
-
-              <div class="form-group" style="background:rgba(99,102,241,0.08); border:1px solid rgba(99,102,241,0.35); border-radius:12px; padding:14px; margin-top:10px;">
-                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
-                  <label style="margin:0; color:#c7d2fe; font-weight:600;">⚡ ลิงก์ Make.com Webhook URL (โพสต์ลง Facebook / IG / TikTok อัตโนมัติ 100%)</label>
-                  <button type="button" class="btn-primary btn-sm" onclick="handleTestMakeWebhook()">
-                    📡 บันทึก & ยิงทดสอบเข้า Make.com
-                  </button>
-                </div>
-                <input type="text" id="brandWebhookUrl" placeholder="วางลิงก์ https://hook.eu1.make.com/xxxx หรือ https://hook.us1.make.com/xxxx ที่นี่" />
-                <div id="makeWebhookStatusBanner" class="link-inspect-badge hidden" style="margin-top:8px;"></div>
-                <small class="help-text" style="display:block; margin-top:6px;">💡 แนะนำ! การใช้ Make.com จะช่วยให้โพสต์ลงเพจ Facebook จริงได้ทันทีโดยไม่ต้องขอสิทธิ์แอป Meta (#200)</small>
-              </div>
+              <input type="hidden" id="brandWebhookUrl" value="" />
 
               <div class="form-actions split">
-                <button type="submit" class="btn-primary">💾 บันทึกข้อมูลเพจและลิงก์หลัก</button>
-                <button type="button" class="btn-secondary" onclick="openPublishModal()">📤 ทดสอบสั่งโพสต์ลงเพจตอนนี้</button>
+                <button type="submit" class="btn-primary">💾 บันทึกข้อมูลเพจ</button>
+                <button type="button" class="btn-secondary" onclick="openPublishModal()">📤 ทดสอบโพสต์ตอนนี้</button>
               </div>
             </form>
-
-            <div class="info-box" style="margin-top:18px;">
-              <h4>📖 วิธีเอา Token มาเชื่อมเพจ Facebook ให้โพสต์เองอัตโนมัติ (ทำครั้งเดียวใช้ได้ตลอด)</h4>
-              <ol>
-                <li>เข้าเว็บ <strong><a href="https://developers.facebook.com/tools/explorer/" target="_blank" style="color:#4ade80;">Facebook Graph API Explorer</a></strong> (ล็อกอินเฟซบุ๊กที่เป็นแอดมินเพจ)</li>
-                <li>ที่ช่องขวาบน <strong>User or Page</strong> ให้เลือกชื่อเพจของคุณ และเพิ่มสิทธิ์ <code>pages_manage_posts</code> และ <code>pages_read_engagement</code></li>
-                <li>กดปุ่ม <strong>Generate Access Token</strong> แล้วคัดลอกรหัสยาวๆ (`EAA...`) มาวางในช่อง <strong>Facebook Page Access Token</strong> ด้านบน</li>
-                <li>กดปุ่ม <strong>"🔍 ดึง Page ID จาก Token อัตโนมัติ"</strong> ระบบจะดึงเลข Page ID และชื่อเพจมาใส่ให้เองทันที แล้วกด <strong>บันทึก</strong> ได้เลย!</li>
-              </ol>
-            </div>
           </div>
 
           <!-- Right: Social Auto-Publish History Logs -->
           <div class="card">
             <div class="card-header">
-              <h3>📤 ประวัติการสั่งโพสต์ลงเพจ (FB / IG / TikTok Publish Logs)</h3>
-              <button class="btn-primary btn-sm" onclick="openPublishModal()">+ สร้างโพสต์ส่งเข้าเพจ</button>
+              <h3>📤 ประวัติการโพสต์ลงเพจ</h3>
+              <button class="btn-primary btn-sm" onclick="openPublishModal()">+ โพสต์ทันที</button>
             </div>
             <div id="publishLogsContainer" class="line-logs-container">
               <!-- Rendered by JS -->
@@ -974,46 +880,51 @@
               </select>
             </div>
 
-            <div class="provider-cards-grid">
-              <!-- Google Gemini -->
-              <div class="provider-box">
-                <h4>✨ Google Gemini</h4>
-                <div class="form-group">
+            <!-- Primary Recommended Provider: Google Gemini (Free Tier) -->
+            <div class="provider-box" style="margin-bottom:14px; border-color:rgba(139,92,246,0.4);">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+                <h4 style="margin:0;">✨ Google Gemini (แนะนำ — มีโควต้าฟรี!)</h4>
+                <a href="https://aistudio.google.com/apikey" target="_blank" class="btn-secondary btn-sm" style="text-decoration:none;">🔑 ขอ Gemini API Key ฟรี</a>
+              </div>
+              <div class="form-row">
+                <div class="form-group" style="margin-bottom:0;">
                   <label>Gemini API Key</label>
                   <input type="password" id="keyGemini" placeholder="AIzaSy..." />
                 </div>
-                <div class="form-group">
+                <div class="form-group" style="margin-bottom:0;">
                   <label>รุ่นโมเดล (Model)</label>
                   <input type="text" id="modelGemini" value="gemini-2.5-flash" />
                 </div>
               </div>
-
-              <!-- OpenAI -->
-              <div class="provider-box">
-                <h4>🟢 OpenAI (ChatGPT)</h4>
-                <div class="form-group">
-                  <label>OpenAI API Key</label>
-                  <input type="password" id="keyOpenAI" placeholder="sk-..." />
-                </div>
-                <div class="form-group">
-                  <label>รุ่นโมเดล (Model)</label>
-                  <input type="text" id="modelOpenAI" value="gpt-4o-mini" />
-                </div>
-              </div>
-
-              <!-- Anthropic Claude -->
-              <div class="provider-box">
-                <h4>🟣 Anthropic Claude</h4>
-                <div class="form-group">
-                  <label>Claude API Key</label>
-                  <input type="password" id="keyClaude" placeholder="sk-ant-..." />
-                </div>
-                <div class="form-group">
-                  <label>รุ่นโมเดล (Model)</label>
-                  <input type="text" id="modelClaude" value="claude-3-7-sonnet-latest" />
-                </div>
-              </div>
             </div>
+
+            <details style="margin-bottom:14px; background:rgba(15,23,42,0.5); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:10px 14px;">
+              <summary style="cursor:pointer; font-size:12.5px; color:#94a3b8;">➕ ค่าย AI เสริม (OpenAI / Claude — ถ้าต้องการใช้)</summary>
+              <div class="provider-cards-grid" style="margin-top:12px;">
+                <div class="provider-box">
+                  <h4>🟢 OpenAI (ChatGPT)</h4>
+                  <div class="form-group">
+                    <label>OpenAI API Key</label>
+                    <input type="password" id="keyOpenAI" placeholder="sk-..." />
+                  </div>
+                  <div class="form-group">
+                    <label>รุ่นโมเดล (Model)</label>
+                    <input type="text" id="modelOpenAI" value="gpt-4o-mini" />
+                  </div>
+                </div>
+                <div class="provider-box">
+                  <h4>🟣 Anthropic Claude</h4>
+                  <div class="form-group">
+                    <label>Claude API Key</label>
+                    <input type="password" id="keyClaude" placeholder="sk-ant-..." />
+                  </div>
+                  <div class="form-group">
+                    <label>รุ่นโมเดล (Model)</label>
+                    <input type="text" id="modelClaude" value="claude-3-7-sonnet-latest" />
+                  </div>
+                </div>
+              </div>
+            </details>
 
             <div class="form-actions">
               <button type="submit" class="btn-primary btn-lg">💾 บันทึกการตั้งค่า AI Models</button>

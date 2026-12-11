@@ -566,6 +566,7 @@ function renderCampaignViews() {
 
 function renderPipelineVisualizer(campaign) {
   const container = document.getElementById("pipelineVisualizer");
+  if (!container) return;
   const steps = campaign?.steps || appState.agents.map((a) => ({
     agentId: a.id,
     agentName: a.name,
@@ -828,6 +829,7 @@ function renderQuickPreview(campaign) {
   const nameEl = document.getElementById("previewAgentName");
   const roleEl = document.getElementById("previewAgentRole");
   const contentEl = document.getElementById("quickOutputContent");
+  if (!avatarEl || !nameEl || !roleEl || !contentEl) return;
 
   if (!campaign) {
     const defaultAgent = appState.agents.find((a) => a.id === appState.selectedStepAgentId) || appState.agents[0];
@@ -1869,7 +1871,13 @@ function renderDeliverablesWorkspace(campaign) {
 
   const ch = campaign.brief?.channels || {};
   titleEl.textContent = `📂 คลังผลงาน: ${campaign.brief?.productName || "แคมเปญการตลาด"}`;
-  metaEl.textContent = `เพจที่ผูกไว้: FB (${ch.fbUrl || "-"}) | TikTok (${ch.tiktokUrl || "-"}) | IG (${ch.igUrl || "-"}) | LINE (${ch.lineUrl || "-"})`;
+  const linkedSummary = [
+    ch.fbUrl ? `FB: ${ch.fbUrl}` : "",
+    ch.lineUrl ? `LINE: ${ch.lineUrl}` : "",
+    ch.tiktokUrl ? `TikTok: ${ch.tiktokUrl}` : "",
+    ch.igUrl ? `IG: ${ch.igUrl}` : ""
+  ].filter(Boolean).join(" | ");
+  metaEl.textContent = linkedSummary || "พร้อมสั่งโพสต์ลงเพจจริง";
 
   sidebarEl.innerHTML = (campaign.steps || [])
     .map((s, idx) => {

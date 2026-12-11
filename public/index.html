@@ -26,7 +26,7 @@
           <span class="nav-icon">🚀</span>
           <div class="nav-text">
             <strong>ศูนย์บัญชาการหลัก</strong>
-            <small>ใส่ลิงก์เพจ & สั่งการที่เดียว</small>
+            <small>รัน Auto • วิเคราะห์ตลาด & แผน 7 วัน</small>
           </div>
         </button>
 
@@ -46,43 +46,19 @@
           </div>
         </button>
 
-        <button class="nav-item" data-tab="channels" onclick="switchMainTab('channels')">
-          <span class="nav-icon">🌐</span>
-          <div class="nav-text">
-            <strong>ผูกเพจ & โพสต์อัตโนมัติ</strong>
-            <small>เชื่อม FB / TikTok / IG จริง</small>
-          </div>
-        </button>
-
         <button class="nav-item" data-tab="deliverables" onclick="switchMainTab('deliverables')">
           <span class="nav-icon">📂</span>
           <div class="nav-text">
-            <strong>คลังผลงานทั้ง 7 แผนก</strong>
-            <small>ดูผลลัพธ์ แก้ไข & สั่งโพสต์</small>
-          </div>
-        </button>
-
-        <button class="nav-item" data-tab="agents" onclick="switchMainTab('agents')">
-          <span class="nav-icon">🤖</span>
-          <div class="nav-text">
-            <strong>จัดการทีม AI (Agents)</strong>
-            <small>ตั้งค่าหน้าที่ & เพิ่มลูกทีม</small>
-          </div>
-        </button>
-
-        <button class="nav-item" data-tab="line" onclick="switchMainTab('line')">
-          <span class="nav-icon">📲</span>
-          <div class="nav-text">
-            <strong>รายงานผลผ่าน LINE</strong>
-            <small>เชื่อม LINE OA & ดูประวัติส่ง</small>
+            <strong>คลังผลงาน & โพสต์</strong>
+            <small>ดูแคปชัน โปสเตอร์ & สั่งโพสต์</small>
           </div>
         </button>
 
         <button class="nav-item" data-tab="settings" onclick="switchMainTab('settings')">
-          <span class="nav-icon">🔑</span>
+          <span class="nav-icon">⚙️</span>
           <div class="nav-text">
-            <strong>ตั้งค่า AI Models & API</strong>
-            <small>Gemini / OpenAI / Claude</small>
+            <strong>ตั้งค่าระบบ</strong>
+            <small>FB Token • LINE • AI • Cloud DB</small>
           </div>
         </button>
       </nav>
@@ -144,6 +120,14 @@
         <div class="project-switcher-actions" style="margin-left:auto; display:flex; gap:8px;">
           <button type="button" class="btn-primary btn-sm" onclick="openNewProjectModal()" style="border-radius:8px; font-weight:600;">+ เพิ่มเพจใหม่</button>
         </div>
+      </div>
+
+      <!-- Unified Settings Sub-Navigation (Shown only when inside Settings tabs) -->
+      <div id="settingsSubNav" class="hidden" style="display:none; gap:8px; flex-wrap:wrap; margin-bottom:16px; background:rgba(15,23,42,0.75); border:1px solid rgba(255,255,255,0.08); border-radius:12px; padding:8px 12px;">
+        <button type="button" class="btn-secondary btn-sm settings-sub-btn" data-subtab="settings" onclick="switchMainTab('settings')">🔑 สมอง AI & Cloud DB</button>
+        <button type="button" class="btn-secondary btn-sm settings-sub-btn" data-subtab="channels" onclick="switchMainTab('channels')">📘 ผูกเพจ & FB Token</button>
+        <button type="button" class="btn-secondary btn-sm settings-sub-btn" data-subtab="line" onclick="switchMainTab('line')">📲 ตั้งค่า LINE & ประวัติส่ง</button>
+        <button type="button" class="btn-secondary btn-sm settings-sub-btn" data-subtab="agents" onclick="switchMainTab('agents')">🤖 ทีม AI 7 แผนก</button>
       </div>
 
       <!-- ================= TAB 1: COMMAND CENTER ================= -->
@@ -226,34 +210,37 @@
           </div>
         </div>
 
-        <!-- Quick Presets Bar (Tailored for Built-in & Home Construction) -->
-        <div class="preset-bar" style="background:rgba(17,24,39,0.5); border:1px solid rgba(255,255,255,0.06); border-radius:10px; padding:8px 14px; margin-bottom:18px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-          <span style="font-size:12px; color:#94a3b8; font-weight:500;">ไอเดียโจทย์ด่วน:</span>
-          <button type="button" class="preset-btn" onclick="fillPreset('tv_wall')">🏠 ผนังทีวีระแนงหินอ่อน</button>
-          <button type="button" class="preset-btn" onclick="fillPreset('closet')">🚪 Walk-in Closet ชาทอง</button>
-          <button type="button" class="preset-btn" onclick="fillPreset('kitchen')">🍳 ครัวบิ้วอินชนฝ้า</button>
-          <button type="button" class="preset-btn" onclick="fillPreset('headboard')">🛏️ ผนังหัวเตียงซ่อนไฟ</button>
-          <button type="button" class="preset-btn" onclick="fillPreset('promo')">🎁 โปรฟรีค่าออกแบบ 3D</button>
-          <div style="margin-left:auto;">
-            <button type="button" class="preset-btn clear-form-btn" onclick="handleClearFormOnly()" style="opacity:0.75;">🧹 ล้างช่อง</button>
-          </div>
-        </div>
+        <!-- Collapsible Custom Command & Presets (Keeps Command Center Ultra-Clean) -->
+        <details style="margin-bottom:16px; background:rgba(17,24,39,0.55); border:1px solid rgba(255,255,255,0.08); border-radius:12px; padding:10px 14px;">
+          <summary style="cursor:pointer; font-size:13.5px; font-weight:600; color:#a5b4fc; user-select:none; display:flex; align-items:center; justify-content:space-between;">
+            <span>➕ สั่งทำโพสต์พิเศษนอกตาราง / เลือกไอเดียโจทย์ด่วน (Custom Command)</span>
+            <span style="font-size:11.5px; color:#94a3b8; font-weight:400;">คลิกเพื่อเปิดฟอร์ม</span>
+          </summary>
 
-        <div class="command-grid">
-          <!-- Left: Single Command Form + Master Channel Links -->
-          <div class="card command-card">
+          <div class="preset-bar" style="background:rgba(15,23,42,0.6); border:1px solid rgba(255,255,255,0.06); border-radius:10px; padding:8px 12px; margin:12px 0 14px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span style="font-size:12px; color:#94a3b8; font-weight:500;">ไอเดียโจทย์ด่วน:</span>
+            <button type="button" class="preset-btn" onclick="fillPreset('tv_wall')">🏠 ผนังทีวีระแนงหินอ่อน</button>
+            <button type="button" class="preset-btn" onclick="fillPreset('closet')">🚪 Walk-in Closet ชาทอง</button>
+            <button type="button" class="preset-btn" onclick="fillPreset('kitchen')">🍳 ครัวบิ้วอินชนฝ้า</button>
+            <button type="button" class="preset-btn" onclick="fillPreset('headboard')">🛏️ ผนังหัวเตียงซ่อนไฟ</button>
+            <button type="button" class="preset-btn" onclick="fillPreset('promo')">🎁 โปรฟรีค่าออกแบบ 3D</button>
+            <div style="margin-left:auto;">
+              <button type="button" class="preset-btn clear-form-btn" onclick="handleClearFormOnly()" style="opacity:0.75;">🧹 ล้างช่อง</button>
+            </div>
+          </div>
+
+          <div class="card command-card" style="margin:0;">
             <div class="card-header" style="margin-bottom:14px; padding-bottom:10px;">
               <div>
-                <h3 style="font-size:16px; font-weight:600; color:#f8fafc; margin:0;">🎯 สั่งการทีม AI (Custom Command)</h3>
+                <h3 style="font-size:15.5px; font-weight:600; color:#f8fafc; margin:0;">🎯 สั่งการทีม AI ตามโจทย์เฉพาะ</h3>
                 <small id="currentProjectFormBadge" style="color:#a5b4fc; font-size:12px;">กำลังทำงานในโปรเจกต์หลัก</small>
               </div>
             </div>
 
             <form id="campaignForm" onsubmit="handleRunCampaign(event)">
-              <!-- Collapsible Channel Links Details Box -->
               <details class="channel-links-details" style="background:rgba(15,23,42,0.6); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:10px 14px; margin-bottom:16px;">
                 <summary style="font-size:13px; font-weight:600; color:#a5b4fc; cursor:pointer; user-select:none; display:flex; justify-content:space-between; align-items:center;">
-                  <span>⚙️ ตรวจสอบ / แก้ไขลิงก์เพจประจำโปรเจกต์นี้ (FB, TikTok, IG, LINE)</span>
+                  <span>⚙️ ตรวจสอบ / แก้ไขลิงก์เพจประจำโปรเจกต์นี้ (FB, LINE, เบอร์โทร)</span>
                   <span style="font-size:11px; color:#94a3b8; font-weight:400;">(คลิกเพื่อดู/ซ่อน)</span>
                 </summary>
                 <div style="margin-top:12px; padding-top:10px; border-top:1px solid rgba(255,255,255,0.06);">
@@ -267,29 +254,26 @@
                       <input type="text" id="inputLineUrl" placeholder="https://lin.ee/xxxx หรือ @yourline" value="https://manager.line.biz/account/@742srmne" />
                     </div>
                   </div>
-
                   <div class="form-row">
                     <div class="form-group compact">
-                      <label style="font-size:12px; color:#cbd5e1;">🎵 ลิงก์ TikTok</label>
+                      <label style="font-size:12px; color:#cbd5e1;">🎵 ลิงก์ TikTok (เว้นว่างได้)</label>
                       <input type="text" id="inputTiktokUrl" placeholder="https://tiktok.com/@ชื่อช่อง" value="" />
                     </div>
                     <div class="form-group compact">
-                      <label style="font-size:12px; color:#cbd5e1;">📸 ลิงก์ Instagram</label>
+                      <label style="font-size:12px; color:#cbd5e1;">📸 ลิงก์ Instagram (เว้นว่างได้)</label>
                       <input type="text" id="inputIgUrl" placeholder="https://instagram.com/ชื่อไอจี" value="" />
                     </div>
                   </div>
-
                   <div class="form-row">
                     <div class="form-group compact" style="margin-bottom:0;">
                       <label style="font-size:12px; color:#cbd5e1;">📞 เบอร์โทรติดต่อท้ายโพสต์</label>
-                      <input type="text" id="inputContactPhone" placeholder="เช่น 088-7888-446" value="088-7888-446" />
+                      <input type="text" id="inputContactPhone" placeholder="เช่น 061-579-5630" value="061-579-5630" />
                     </div>
                     <div class="form-group compact" style="margin-bottom:0;">
                       <label style="font-size:12px; color:#cbd5e1;">🛒 เว็บไซต์ / ลิงก์ร้านค้า (ถ้ามี)</label>
                       <input type="text" id="inputShopUrl" placeholder="https://..." value="" />
                     </div>
                   </div>
-
                   <div id="linkInspectResult" class="link-inspect-badge hidden" style="margin-top:10px;"></div>
                 </div>
               </details>
@@ -301,14 +285,14 @@
                 </div>
                 <div class="form-group">
                   <label>เป้าหมายแคมเปญ *</label>
-                  <input type="text" id="inputGoal" required placeholder="เช่น ปิดงาน 10 งานใน 1 เดือน และดึงคนทักแชทเพจ/LINE" value="" />
+                  <input type="text" id="inputGoal" required placeholder="เช่น ปิดงาน 10 งานใน 1 เดือน" value="" />
                 </div>
               </div>
 
               <div class="form-row">
                 <div class="form-group">
                   <label>กลุ่มเป้าหมาย</label>
-                  <input type="text" id="inputAudience" placeholder="เช่น เจ้าของบ้าน คอนโด ร้านค้า เชียงใหม่ ที่ต้องการทำบิ้วอิน" value="" />
+                  <input type="text" id="inputAudience" placeholder="เช่น เจ้าของบ้าน คอนโด เชียงใหม่" value="" />
                 </div>
                 <div class="form-group">
                   <label>งบการตลาด / เดือน</label>
@@ -320,10 +304,9 @@
                 <label>ช่องทางที่ต้องการโพสต์</label>
                 <div class="platform-checkboxes" id="platformCheckboxes">
                   <label class="chip-checkbox"><input type="checkbox" value="Facebook" checked /> <span>Facebook</span></label>
-                  <label class="chip-checkbox"><input type="checkbox" value="TikTok" checked /> <span>TikTok</span></label>
-                  <label class="chip-checkbox"><input type="checkbox" value="Instagram" checked /> <span>Instagram</span></label>
                   <label class="chip-checkbox"><input type="checkbox" value="LINE OA" checked /> <span>LINE OA</span></label>
-                  <label class="chip-checkbox"><input type="checkbox" value="Google Search / SEO" checked /> <span>Google SEO</span></label>
+                  <label class="chip-checkbox"><input type="checkbox" value="TikTok" /> <span>TikTok</span></label>
+                  <label class="chip-checkbox"><input type="checkbox" value="Instagram" /> <span>Instagram</span></label>
                 </div>
               </div>
 
@@ -339,8 +322,10 @@
               </div>
             </form>
           </div>
+        </details>
 
-          <!-- Right: Live Platform Posting Tracker -->
+        <div>
+          <!-- Live Platform Posting Tracker (Full Width Clean View) -->
           <div class="card live-log-card">
             <div class="card-header">
               <h3>📡 สถานะการโพสต์ลงเพจ</h3>
@@ -950,8 +935,28 @@
         </div>
       </section>
 
-      <!-- ================= TAB 6: MULTI-LLM SETTINGS ================= -->
+      <!-- ================= TAB 6: MULTI-LLM SETTINGS & CLOUD DB ================= -->
       <section id="tab-settings" class="tab-panel">
+        <!-- Cloud Persistent Database & Backup Card -->
+        <div class="card" style="margin-bottom:16px; border:1px solid rgba(16,185,129,0.35); background:rgba(6,78,59,0.14);">
+          <div class="card-header" style="margin-bottom:10px; flex-wrap:wrap; gap:10px;">
+            <div>
+              <h3 style="margin:0; font-size:16px; color:#6ee7b7;">💾 ระบบเก็บข้อมูลถาวร (Cloud Database & Backup)</h3>
+              <small style="color:#94a3b8;">ป้องกันรายชื่อลูกค้า CRM, รูปงานจริง, โลโก้ และ Brand Kit หายเวลา Render รีสตาร์ต</small>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <a href="/api/system/backup" class="btn-primary btn-sm" style="text-decoration:none; border-radius:8px;">⬇️ สำรองข้อมูล (Backup JSON)</a>
+              <label class="btn-secondary btn-sm" style="cursor:pointer; margin:0; border-radius:8px; padding:7px 12px;">
+                ⬆️ กู้คืนจากไฟล์ Backup
+                <input type="file" accept=".json,application/json" style="display:none;" onchange="handleRestoreBackupFile(event)" />
+              </label>
+            </div>
+          </div>
+          <div id="cloudSyncStatusBox" style="font-size:13px; color:#e2e8f0; line-height:1.6;">
+            กำลังตรวจสอบสถานะ Cloud Sync...
+          </div>
+        </div>
+
         <div class="card settings-card">
           <div class="card-header">
             <h3>🔑 ตั้งค่าสมองกล AI (Multi-LLM Provider Settings)</h3>

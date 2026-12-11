@@ -2,6 +2,7 @@
 const fs = require("fs");
 const path = require("path");
 const { DEFAULT_AGENTS } = require("./defaultAgents");
+const { scheduleCloudSync } = require("./cloudSync");
 
 const DATA_DIR = path.join(__dirname, "..", "data");
 const DB_PATH = path.join(DATA_DIR, "db.json");
@@ -207,16 +208,22 @@ function ensureDB() {
   }
 }
 
-function saveDB(db) {
+function saveLocalDBOnly(db) {
   if (!fs.existsSync(DATA_DIR)) {
     fs.mkdirSync(DATA_DIR, { recursive: true });
   }
   fs.writeFileSync(DB_PATH, JSON.stringify(db, null, 2), "utf8");
 }
 
+function saveDB(db) {
+  saveLocalDBOnly(db);
+  scheduleCloudSync(db);
+}
+
 module.exports = {
   ensureDB,
   saveDB,
+  saveLocalDBOnly,
   DEFAULT_AGENTS,
   DEFAULT_BRAND_PROFILES
 };

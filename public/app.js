@@ -101,6 +101,7 @@ async function loadInitialState() {
     appState.lineLogs = data.lineLogs || [];
     appState.publishLogs = data.publishLogs || [];
     appState.leads = data.leads || [];
+    appState.cloudSync = data.cloudSync || { provider: "local_only", connected: false };
 
     if (appState.campaigns.length > 0 && !appState.currentCampaignId) {
       appState.currentCampaignId = appState.campaigns[0].id;
@@ -246,6 +247,7 @@ function renderAll() {
   safeRun("renderLLMSettings", renderLLMSettings);
   safeRun("loadGrowthHub", loadGrowthHub);
   safeRun("loadGraphicStudio", loadGraphicStudio);
+  safeRun("renderCloudSyncStatus", renderCloudSyncStatus);
 }
 
 async function handleSendStatusReportToLine() {
@@ -2692,8 +2694,24 @@ function switchMainTab(tabName) {
   const targetSection = document.getElementById(`tab-${tabName}`);
   if (targetSection) targetSection.classList.add("active");
 
-  const navBtn = document.querySelector(`.nav-item[data-tab="${tabName}"]`);
+  const settingsGroup = ["settings", "channels", "line", "agents"];
+  const isSettingsGroup = settingsGroup.includes(tabName);
+  const sidebarKey = isSettingsGroup ? "settings" : tabName;
+
+  const navBtn = document.querySelector(`.nav-item[data-tab="${sidebarKey}"]`);
   if (navBtn) navBtn.classList.add("active");
+
+  const subNav = document.getElementById("settingsSubNav");
+  if (subNav) {
+    subNav.style.display = isSettingsGroup ? "flex" : "none";
+    subNav.classList.toggle("hidden", !isSettingsGroup);
+    subNav.querySelectorAll(".settings-sub-btn").forEach((btn) => {
+      const active = btn.getAttribute("data-subtab") === tabName;
+      btn.style.background = active ? "linear-gradient(135deg,#6366f1,#4f46e5)" : "";
+      btn.style.color = active ? "#ffffff" : "";
+      btn.style.borderColor = active ? "#818cf8" : "";
+    });
+  }
 }
 
 function showToast(message) {
@@ -3900,4 +3918,44 @@ async function handleGenerateFreshAiBackground() {
       btn.textContent = "✨ เจนภาพ AI";
     }
   }
+}
+
+function renderCloudSyncStatus() {
+  const box = document.getElementById("cloudSyncStatusBox");
+  if (!box) return;
+  const cs = appState.cloudSync || { provider: "local_only", connected: false };
+  if (cs.connected) {
+    const syncTime = cs.lastSyncAt ? new Date(cs.lastSyncAt).toLocaleString("th-TH") : "พร้อมซิงก์อัตโนมัติ";
+    box.innerHTML = `<span style="color:#6ee7b7; font-weight:700;">🟢 เชื่อมต่อ Cloud Database ถาวรแล้ว (${escapeHtml(cs.provider)})</span> — ซิงก์ล่าสุด: ${escapeHtml(syncTime)} (รายชื่อลูกค้า CRM, รูปจริง และ Brand Kit ปลอดภัย 100% แม้ Render รีสตาร์ต)`;
+  } else {
+    box.innerHTML = `
+      <div style="color:#fcd34d; font-weight:600; margin-bottom:4px;">🟡 โหมดจัดเก็บในเครื่อง (Render ฟรีจะรีเซ็ตเมื่ออัปเดตโค้ด)</div>
+      <div style="font-size:12px; color:#cbd5e1;">
+        วิธีเปิด Cloud DB ฟรีตลอดชีพใน 1 นาที: ใส่ตัวแปรใดตัวแปรหนึ่งใน <strong>Render → Environment</strong>:<br/>
+        • <strong>แบบที่ 1 (แนะนำ — Upstash Redis ฟรี):</strong> ใส่ <code>UPSTASH_REDIS_REST_URL</code> + <code>UPSTASH_REDIS_REST_TOKEN</code><br/>
+        • <strong>แบบที่ 2 (ใช้ GitHub เดิม):</strong> ใส่ <code>GITHUB_GIST_TOKEN</code> + <code>GITHUB_GIST_ID</code> (Private Gist ที่มีไฟล์ <code>kpn_db.json</code>)<br/>
+        หรือกดปุ่ม <strong>"⬇️ สำรองข้อมูล (Backup JSON)"</strong> ด้านบนเพื่อเก็บไฟล์ไว้ในเครื่องได้ทุกเมื่อครับ
+      </div>`;
+  }
+}
+
+async function handleRestoreBackupFile(event) {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  try {
+    const text = await file.text();
+    const snapshot = JSON.parse(text);
+    const res = await fetch("/api/system/restore", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ snapshot })
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) throw new Error(data.error || "กู้คืนไม่สำเร็จ");
+    showToast("✅ " + (data.message || "กู้คืนข้อมูลเรียบร้อย!"));
+    await loadInitialState();
+  } catch (err) {
+    showToast("❌ กู้คืนไฟล์ Backup ไม่สำเร็จ: " + err.message);
+  }
+  event.target.value = "";
 }

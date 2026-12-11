@@ -5,7 +5,8 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const { randomUUID } = require("crypto");
-const { ensureDB, saveDB, DEFAULT_AGENTS } = require("./src/store");
+const { ensureDB, saveDB, saveLocalDBOnly, DEFAULT_AGENTS } = require("./src/store");
+const { hydrateDBFromCloud, getCloudSyncStatus, buildCompactCloudSnapshot } = require("./src/cloudSync");
 const { runAgentLLM } = require("./src/llmProvider");
 const {
   formatPlatformPostingStatusLineMessage,
@@ -152,28 +153,30 @@ async function pushLineNotificationAndLog({ campaign, titleSuffix, messageText }
 }
 
 function buildInitialPostingSteps(channels = {}, platforms = []) {
+  // แสดงเฉพาะช่องทางที่ผูกใช้งานจริง (Facebook & LINE OA เสมอ + TikTok/IG เฉพาะเมื่อใส่ลิงก์จริงแล้ว เพื่อไม่ให้รกด้วยโหมดจำลอง)
   const defaultTargets = [
     {
       platform: "Facebook",
       icon: "📘",
       targetUrl: channels.fbUrl || ""
-    },
-    {
-      platform: "TikTok",
-      icon: "🎵",
-      targetUrl: channels.tiktokUrl || "(ยังไม่ได้ผูกช่อง)"
-    },
-    {
-      platform: "Instagram",
-      icon: "📸",
-      targetUrl: channels.igUrl || "(ยังไม่ได้ผูกช่อง)"
-    },
-    {
-      platform: "LINE OA",
-      icon: "💬",
-      targetUrl: channels.lineUrl || ""
     }
   ];
+
+  const tt = (channels.tiktokUrl || "").trim();
+  if (tt && tt.startsWith("http") && !tt.includes("yourchannel")) {
+    defaultTargets.push({ platform: "TikTok", icon: "🎵", targetUrl: tt });
+  }
+
+  const ig = (channels.igUrl || "").trim();
+  if (ig && ig.startsWith("http") && !ig.includes("yourbrand")) {
+    defaultTargets.push({ platform: "Instagram", icon: "📸", targetUrl: ig });
+  }
+
+  defaultTargets.push({
+    platform: "LINE OA",
+    icon: "💬",
+    targetUrl: channels.lineUrl || ""
+  });
 
   return defaultTargets.map((t) => ({
     platform: t.platform,
@@ -713,7 +716,9 @@ const server = http.createServer(async (req, res) => {
         todayBangkok: now.toLocaleDateString("en-GB", { timeZone: "Asia/Bangkok" }),
         scheduler: db.settings.scheduler || { enabled: true, dailyTime: "09:30", autoPostWithoutApproval: false, runAllProjects: false },
         activeBrandId: db.settings.activeBrandId,
-        totalProjects: (db.brandProfiles || []).length
+        totalProjects: (db.brandProfiles || []).length,
+        leadsCount: (db.leads || []).length,
+        cloudSync: getCloudSyncStatus()
       });
     }
 
@@ -1007,6 +1012,7 @@ const server = http.createServer(async (req, res) => {
         salesKit: getSalesCloserKit(brand),
         adsBlueprint: getMetaAdsBlueprint(brand),
         leads: db.leads || [],
+        cloudSync: getCloudSyncStatus(),
         aiBrainStatus: {
           activeProvider: db.settings.activeProvider || "simulation",
           hasGeminiKey: Boolean(db.settings.apiKeys?.gemini),
@@ -1164,6 +1170,42 @@ const server = http.createServer(async (req, res) => {
         messageText: reportText
       });
       return sendJSON(res, 200, { ok: true, reportText, lineRes });
+    }
+
+    // 0.11 สำรองและกู้คืนข้อมูลทั้งระบบ (Export / Import JSON Backup — CRM + Brand Kit + รูปจริง)
+    if (pathname === "/api/system/backup" && req.method === "GET") {
+      const snap = buildCompactCloudSnapshot(db);
+      res.writeHead(200, {
+        "Content-Type": "application/json; charset=utf-8",
+        "Content-Disposition": `attachment; filename="kpn-marketing-backup-${new Date().toISOString().slice(0, 10)}.json"`,
+        "Access-Control-Allow-Origin": "*"
+      });
+      return res.end(JSON.stringify(snap, null, 2));
+    }
+
+    if (pathname === "/api/system/restore" && req.method === "POST") {
+      const body = await parseBody(req);
+      const snap = body.snapshot || body;
+      if (!snap || typeof snap !== "object") {
+        return sendJSON(res, 400, { error: "ไฟล์สำรองข้อมูลไม่ถูกต้อง" });
+      }
+      if (Array.isArray(snap.brandProfiles) && snap.brandProfiles.length > 0) db.brandProfiles = snap.brandProfiles;
+      if (Array.isArray(snap.leads)) db.leads = snap.leads;
+      if (Array.isArray(snap.campaigns)) db.campaigns = snap.campaigns;
+      if (Array.isArray(snap.lineLogs)) db.lineLogs = snap.lineLogs;
+      if (Array.isArray(snap.publishLogs)) db.publishLogs = snap.publishLogs;
+      if (snap.settings?.scheduler) db.settings.scheduler = { ...db.settings.scheduler, ...snap.settings.scheduler };
+      saveDB(db);
+      clearPosterCache();
+      await hydrateFacebookTokensFromEnv();
+      broadcastEvent("brands_updated", { brandProfiles: db.brandProfiles });
+      broadcastEvent("leads_updated", { leads: db.leads });
+      return sendJSON(res, 200, {
+        ok: true,
+        message: `กู้คืนข้อมูลสำเร็จ! (เพจ ${db.brandProfiles.length} เพจ, ลูกค้า CRM ${db.leads.length} ราย)`,
+        brandsCount: db.brandProfiles.length,
+        leadsCount: db.leads.length
+      });
     }
 
     // 1. ดึงข้อมูลเริ่มต้นทั้งหมดของระบบ
@@ -2413,12 +2455,13 @@ async function hydrateFacebookTokensFromEnv() {
   }
 }
 
-server.listen(PORT, () => {
+server.listen(PORT, async () => {
   console.log(`\n============================================================`);
   console.log(`🚀 AI Marketing Agency Command Dashboard is running!`);
   console.log(`👉 Open in browser: http://localhost:${PORT}`);
   console.log(`============================================================\n`);
-  hydrateFacebookTokensFromEnv();
+  await hydrateDBFromCloud(db, saveLocalDBOnly);
+  await hydrateFacebookTokensFromEnv();
 });
 
 // ==========================================

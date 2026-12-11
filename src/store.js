@@ -129,80 +129,96 @@ function getInitialDB() {
   };
 }
 
+function applyEnvAndDefaults(parsed) {
+  if (!parsed.agents || parsed.agents.length === 0) {
+    parsed.agents = DEFAULT_AGENTS;
+  }
+  if (!parsed.settings) {
+    parsed.settings = getInitialDB().settings;
+  }
+  if (parsed.settings.line) {
+    if (parsed.settings.line.notifyOnStart === undefined) parsed.settings.line.notifyOnStart = true;
+    if (parsed.settings.line.notifyOnEachStep === undefined) parsed.settings.line.notifyOnEachStep = true;
+    if (parsed.settings.line.autoSendOnComplete === undefined) parsed.settings.line.autoSendOnComplete = true;
+  }
+  if (!parsed.settings.scheduler) {
+    parsed.settings.scheduler = {
+      enabled: true,
+      dailyTime: "09:30",
+      autoPostWithoutApproval: false,
+      runAllProjects: true
+    };
+  } else {
+    if (parsed.settings.scheduler.enabled === undefined) parsed.settings.scheduler.enabled = true;
+    if (!parsed.settings.scheduler.dailyTime) parsed.settings.scheduler.dailyTime = "09:30";
+    if (parsed.settings.scheduler.autoPostWithoutApproval === undefined) parsed.settings.scheduler.autoPostWithoutApproval = false;
+    if (parsed.settings.scheduler.runAllProjects === undefined) parsed.settings.scheduler.runAllProjects = true;
+  }
+  if (!parsed.brandProfiles || parsed.brandProfiles.length === 0) {
+    parsed.brandProfiles = DEFAULT_BRAND_PROFILES;
+  }
+  parsed.brandProfiles = parsed.brandProfiles.map((b) => ({
+    ...b,
+    autoRunEnabled: b.autoRunEnabled !== false
+  }));
+  if (!Array.isArray(parsed.settings.ignoredFbPageIds)) {
+    parsed.settings.ignoredFbPageIds = ["101125258093341", "895532130501923"];
+  }
+  if (!parsed.settings.activeBrandId || !parsed.brandProfiles.some((b) => b.id === parsed.settings.activeBrandId)) {
+    parsed.settings.activeBrandId = parsed.brandProfiles[0].id;
+  }
+  if (!parsed.campaigns) parsed.campaigns = [];
+  if (!parsed.lineLogs) parsed.lineLogs = [];
+  if (!parsed.publishLogs) parsed.publishLogs = [];
+  if (!parsed.leads) parsed.leads = [];
+
+  // เชื่อม API Key อัตโนมัติจาก Environment Variables (Render) ทุกครั้งที่เปิดเซิร์ฟเวอร์ ไม่ว่าจะมี db.json อยู่แล้วหรือไม่!
+  if (!parsed.settings.apiKeys) parsed.settings.apiKeys = { gemini: "", openai: "", claude: "" };
+  const envGemini = (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "").trim();
+  if (envGemini) {
+    parsed.settings.apiKeys.gemini = envGemini;
+    if (!parsed.settings.activeProvider || parsed.settings.activeProvider === "simulation") {
+      parsed.settings.activeProvider = "gemini";
+    }
+  }
+  const envOpenAi = (process.env.OPENAI_API_KEY || "").trim();
+  if (envOpenAi) {
+    parsed.settings.apiKeys.openai = envOpenAi;
+  }
+  const envClaude = (process.env.CLAUDE_API_KEY || process.env.ANTHROPIC_API_KEY || "").trim();
+  if (envClaude) {
+    parsed.settings.apiKeys.claude = envClaude;
+  }
+  const envLine = (process.env.LINE_CHANNEL_ACCESS_TOKEN || "").trim();
+  if (envLine && parsed.settings.line) {
+    parsed.settings.line.channelAccessToken = envLine;
+  }
+  return parsed;
+}
+
 function ensureDB() {
   if (!fs.existsSync(DATA_DIR)) {
     fs.mkdirSync(DATA_DIR, { recursive: true });
   }
   if (!fs.existsSync(DB_PATH)) {
-    const initial = fs.existsSync(SEED_DB_PATH)
-      ? JSON.parse(fs.readFileSync(SEED_DB_PATH, "utf8"))
-      : getInitialDB();
+    const initial = applyEnvAndDefaults(
+      fs.existsSync(SEED_DB_PATH)
+        ? JSON.parse(fs.readFileSync(SEED_DB_PATH, "utf8"))
+        : getInitialDB()
+    );
     fs.writeFileSync(DB_PATH, JSON.stringify(initial, null, 2), "utf8");
     return initial;
   }
   try {
     const raw = fs.readFileSync(DB_PATH, "utf8");
-    const parsed = JSON.parse(raw);
-    if (!parsed.agents || parsed.agents.length === 0) {
-      parsed.agents = DEFAULT_AGENTS;
-    }
-    if (!parsed.settings) {
-      parsed.settings = getInitialDB().settings;
-    }
-    if (parsed.settings.line) {
-      if (parsed.settings.line.notifyOnStart === undefined) parsed.settings.line.notifyOnStart = true;
-      if (parsed.settings.line.notifyOnEachStep === undefined) parsed.settings.line.notifyOnEachStep = true;
-      if (parsed.settings.line.autoSendOnComplete === undefined) parsed.settings.line.autoSendOnComplete = true;
-    }
-    if (!parsed.settings.scheduler) {
-      parsed.settings.scheduler = {
-        enabled: true,
-        dailyTime: "09:30",
-        autoPostWithoutApproval: false,
-        runAllProjects: true
-      };
-    } else {
-      if (parsed.settings.scheduler.enabled === undefined) parsed.settings.scheduler.enabled = true;
-      if (!parsed.settings.scheduler.dailyTime) parsed.settings.scheduler.dailyTime = "09:30";
-      if (parsed.settings.scheduler.autoPostWithoutApproval === undefined) parsed.settings.scheduler.autoPostWithoutApproval = false;
-      if (parsed.settings.scheduler.runAllProjects === undefined) parsed.settings.scheduler.runAllProjects = false;
-    }
-    if (!parsed.brandProfiles || parsed.brandProfiles.length === 0) {
-      parsed.brandProfiles = DEFAULT_BRAND_PROFILES;
-    }
-    parsed.brandProfiles = parsed.brandProfiles.map((b) => ({
-      ...b,
-      autoRunEnabled: b.autoRunEnabled !== false
-    }));
-    if (!Array.isArray(parsed.settings.ignoredFbPageIds)) {
-      parsed.settings.ignoredFbPageIds = ["101125258093341", "895532130501923"];
-    }
-    if (!parsed.settings.activeBrandId || !parsed.brandProfiles.some((b) => b.id === parsed.settings.activeBrandId)) {
-      parsed.settings.activeBrandId = parsed.brandProfiles[0].id;
-    }
-    if (!parsed.campaigns) parsed.campaigns = [];
-    if (!parsed.lineLogs) parsed.lineLogs = [];
-    if (!parsed.publishLogs) parsed.publishLogs = [];
-    if (!parsed.leads) parsed.leads = [];
-    // เชื่อม API Key อัตโนมัติจาก Environment Variables (Render) เพื่อให้ใช้สมอง AI จริงได้ทันทีไม่หายตอนรีสตาร์ต
-    if (!parsed.settings.apiKeys) parsed.settings.apiKeys = { gemini: "", openai: "", claude: "" };
-    if (process.env.GEMINI_API_KEY && !parsed.settings.apiKeys.gemini) {
-      parsed.settings.apiKeys.gemini = process.env.GEMINI_API_KEY.trim();
-      if (!parsed.settings.activeProvider || parsed.settings.activeProvider === "simulation") {
-        parsed.settings.activeProvider = "gemini";
-      }
-    }
-    if (process.env.OPENAI_API_KEY && !parsed.settings.apiKeys.openai) {
-      parsed.settings.apiKeys.openai = process.env.OPENAI_API_KEY.trim();
-    }
-    if (process.env.CLAUDE_API_KEY && !parsed.settings.apiKeys.claude) {
-      parsed.settings.apiKeys.claude = process.env.CLAUDE_API_KEY.trim();
-    }
+    const parsed = applyEnvAndDefaults(JSON.parse(raw));
     return parsed;
   } catch (err) {
-    const initial = fs.existsSync(SEED_DB_PATH)
-      ? JSON.parse(fs.readFileSync(SEED_DB_PATH, "utf8"))
-      : getInitialDB();
+    const initial = applyEnvAndDefaults(
+      fs.existsSync(SEED_DB_PATH)
+        ? JSON.parse(fs.readFileSync(SEED_DB_PATH, "utf8"))
+        : getInitialDB()
+    );
     fs.writeFileSync(DB_PATH, JSON.stringify(initial, null, 2), "utf8");
     return initial;
   }

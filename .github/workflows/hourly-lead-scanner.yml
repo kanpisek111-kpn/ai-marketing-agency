@@ -1,0 +1,46 @@
+name: Auto Comment Lead Scanner (Every 2h TH Business Hours)
+
+on:
+  schedule:
+    # รันทุก 2 ชั่วโมงช่วงเวลาทำการไทย: 09:15, 11:15, 13:15, 15:15, 17:15, 19:15, 21:15 น. (UTC+7)
+    # สแกนคอมเมนต์ "สนใจ / ราคา / สอบถาม" ครบทุกเพจ -> ตอบกลับอัตโนมัติ -> เก็บเข้า CRM & แจ้งเตือน LINE ทันที!
+    - cron: "15 2,4,6,8,10,12,14 * * *"
+  workflow_dispatch:
+    inputs:
+      auto_reply:
+        description: "ตอบกลับคอมเมนต์ลูกค้าบน Facebook อัตโนมัติ (true/false)"
+        required: false
+        default: "true"
+        type: choice
+        options:
+          - "true"
+          - "false"
+
+jobs:
+  scan-comments:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      APP_URL: "https://kpn-ai-marketing-agency.onrender.com"
+
+    steps:
+      - name: Wake up Render Server
+        run: |
+          for i in $(seq 1 8); do
+            CODE=$(curl -s -o /dev/null -w "%{http_code}" --max-time 25 "$APP_URL/api/health" || echo "000")
+            echo "Wake attempt $i -> HTTP $CODE"
+            if [ "$CODE" = "200" ]; then
+              exit 0
+            fi
+            sleep 10
+          done
+          exit 1
+
+      - name: Scan All Facebook Pages for Buying-Intent Comments
+        run: |
+          AUTO_REPLY="${{ github.event.inputs.auto_reply || 'true' }}"
+          curl -s -f --max-time 60 \
+            -X POST "$APP_URL/api/cron/scan-all-comments" \
+            -H "Content-Type: application/json" \
+            -d "{\"autoReply\":${AUTO_REPLY}}" | tee /tmp/scan_res.json
+          echo ""

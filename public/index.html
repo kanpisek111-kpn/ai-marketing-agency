@@ -149,6 +149,9 @@
               <button type="button" id="btnDeepAnalyzePage" class="btn-secondary" style="background:rgba(99,102,241,0.18); border:1px solid rgba(129,140,248,0.45); color:#e0e7ff; padding:11px 16px; font-weight:600; font-size:13px; border-radius:10px; display:flex; align-items:center; gap:6px;" onclick="handleDeepAnalyzeCurrentPage(true)">
                 <span>🔍 วิเคราะห์ตลาด+คู่แข่ง & แผน 7 วัน</span>
               </button>
+              <button type="button" id="btnAnalyzeWinners" class="btn-secondary" style="background:rgba(245,158,11,0.16); border:1px solid rgba(251,191,36,0.45); color:#fde68a; padding:11px 16px; font-weight:600; font-size:13px; border-radius:10px; display:flex; align-items:center; gap:6px;" onclick="handleAnalyzeWinningPosts(true)">
+                <span>🏆 วัดผลโพสต์ชนะ</span>
+              </button>
               <button type="button" class="btn-secondary" style="background:rgba(30,41,59,0.8); border:1px solid rgba(255,255,255,0.12); color:#e2e8f0; padding:11px 16px; font-weight:500; font-size:13px; border-radius:10px; display:flex; align-items:center; gap:6px;" onclick="handleSendStatusReportToLine()">
                 <span>📡 ส่งสถานะเข้า LINE</span>
               </button>
@@ -194,6 +197,11 @@
 
           <!-- Deep Page Analysis Live Result Box -->
           <div id="deepPageAnalysisCard" class="hidden" style="margin-top:14px; padding:14px 16px; border-radius:12px; background:rgba(15,23,42,0.85); border:1px solid rgba(99,102,241,0.35); font-size:12.5px; color:#e2e8f0; line-height:1.6;">
+            <!-- Rendered by JS -->
+          </div>
+
+          <!-- Winning Posts Performance & Self-Learning Box -->
+          <div id="winnerPerformanceCard" class="hidden" style="margin-top:12px; padding:14px 16px; border-radius:12px; background:rgba(15,23,42,0.88); border:1px solid rgba(245,158,11,0.4); font-size:12.5px; color:#e2e8f0; line-height:1.6;">
             <!-- Rendered by JS -->
           </div>
         </div>

@@ -450,6 +450,13 @@ async function runAgentLLM({ agent, settings, brief, previousOutputs, customInst
     contextParts.push(brief.pageAnalysis.summaryMarkdown);
   }
 
+  if (brief.learningInsights?.winningPillar) {
+    contextParts.push(`\n=== ข้อมูล AI เรียนรู้จากโพสต์ที่ชนะจริงบนเพจนี้ ===`);
+    contextParts.push(`- แนวคอนเทนต์ที่ทำยอดมีส่วนร่วมดีที่สุด: ${brief.learningInsights.winningPillar}`);
+    contextParts.push(`- คำแนะนำจากผลลัพธ์จริง: ${brief.learningInsights.aiRecommendation}`);
+    contextParts.push(`- หมายเหตุสำคัญ: แคปชันหลักให้เขียนกระชับน่าอ่านโดยไม่ต้องใส่ลิงก์ยาวในตัวโพสต์ (ระบบจะนำลิงก์ไปแปะคอมเมนต์แรกให้อัตโนมัติเพื่อดัน Reach)`);
+  }
+
   if (previousOutputs && previousOutputs.length > 0) {
     contextParts.push(`\n=== ผลงานจากแผนกก่อนหน้าที่ส่งต่อมาให้คุณ ===`);
     for (const prev of previousOutputs) {

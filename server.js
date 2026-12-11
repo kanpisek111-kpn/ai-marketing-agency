@@ -25,6 +25,10 @@ const {
   buildAgentConnectedToolsOutput
 } = require("./src/agentIntegrations");
 const {
+  fetchBrandPostPerformance,
+  formatWeeklyWinnerLineReport
+} = require("./src/performanceTracker");
+const {
   getDefaultBrandKit,
   renderBrandPosterPng,
   clearPosterCache
@@ -347,6 +351,9 @@ async function executeCampaignPipeline(campaignId) {
     campaign.brief.pageAnalysis = pageAnalysis;
     campaign.brief.brandId = targetBrandForAudit.id || campaign.brandId;
     campaign.brief.leadMagnetUrl = getLeadMagnetUrl(targetBrandForAudit, getPublicServerBaseUrl());
+    if (targetBrandForAudit.learningInsights) {
+      campaign.brief.learningInsights = targetBrandForAudit.learningInsights;
+    }
     targetBrandForAudit.lastPageAnalysis = pageAnalysis;
 
     if (pageAnalysis.realPhone) {
@@ -1170,6 +1177,119 @@ const server = http.createServer(async (req, res) => {
         messageText: reportText
       });
       return sendJSON(res, 200, { ok: true, reportText, lineRes });
+    }
+
+    // 0.105 วิเคราะห์ยอดไลก์/คอมเมนต์/แชร์จริงจาก Facebook + AI เรียนรู้โพสต์ชนะ (Self-Optimizing Winner Report)
+    if (pathname === "/api/performance/analyze-winners" && (req.method === "GET" || req.method === "POST")) {
+      const body = req.method === "POST" ? await parseBody(req) : {};
+      const runAll = body.all !== false && parsedUrl.searchParams.get("all") !== "0";
+      const sendToLine = body.sendToLine === true || parsedUrl.searchParams.get("line") === "1";
+
+      const targets = runAll
+        ? db.brandProfiles || []
+        : [(db.brandProfiles || []).find((b) => b.id === (body.brandId || db.settings.activeBrandId)) || db.brandProfiles[0]].filter(Boolean);
+
+      const results = [];
+      for (const brand of targets) {
+        const resPerf = await fetchBrandPostPerformance(brand);
+        if (resPerf.ok && resPerf.learningInsights) {
+          brand.learningInsights = resPerf.learningInsights;
+        }
+        results.push(resPerf);
+      }
+      saveDB(db);
+
+      const reportText = formatWeeklyWinnerLineReport(results);
+      if (sendToLine && db.settings.line?.enabled) {
+        await pushLineNotificationAndLog({
+          campaign: null,
+          titleSuffix: "🏆 รายงานวิเคราะห์โพสต์ชนะ & AI เรียนรู้ผลลัพธ์",
+          messageText: reportText
+        });
+      }
+
+      return sendJSON(res, 200, {
+        ok: true,
+        results,
+        reportText,
+        brandProfiles: db.brandProfiles
+      });
+    }
+
+    // 0.106 Auto-Scanner สแกนคอมเมนต์ลูกค้าสนใจครบทุกเพจ + ตอบคอมเมนต์กลับอัตโนมัติ + เก็บเข้า CRM & แจ้ง LINE (เรียกทุก 2 ชม.)
+    if (pathname === "/api/cron/scan-all-comments" && (req.method === "GET" || req.method === "POST")) {
+      const body = req.method === "POST" ? await parseBody(req) : {};
+      const autoReply = body.autoReply !== undefined ? Boolean(body.autoReply) : parsedUrl.searchParams.get("autoReply") !== "0";
+      if (!db.leads) db.leads = [];
+
+      const summary = [];
+      let totalNewLeads = 0;
+
+      for (const brand of db.brandProfiles || []) {
+        if (!brand.fbPageId || !brand.fbPageAccessToken) continue;
+        const existingCommentIds = db.leads.map((l) => l.commentId).filter(Boolean);
+        try {
+          const scanRes = await scanFacebookPageCommentsForLeads({
+            brandProfile: brand,
+            existingCommentIds,
+            autoReply
+          });
+          if (!scanRes.ok) {
+            summary.push({ brandName: brand.brandName, ok: false, error: scanRes.error });
+            continue;
+          }
+          const added = [];
+          for (const fl of scanRes.foundLeads || []) {
+            const leadObj = {
+              id: randomUUID(),
+              commentId: fl.commentId,
+              brandId: brand.id,
+              brandName: brand.brandName,
+              name: fl.name,
+              contact: fl.contact,
+              estimateSummary: fl.estimateSummary,
+              note: fl.note,
+              source: "fb_comment_auto",
+              status: "new",
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString()
+            };
+            db.leads.unshift(leadObj);
+            added.push(leadObj);
+            totalNewLeads++;
+          }
+          summary.push({ brandName: brand.brandName, ok: true, scannedPosts: scanRes.scannedPosts, newLeads: added.length });
+
+          if (added.length > 0 && db.settings.line?.enabled) {
+            const msg = [
+              `🤖 [Auto-Scanner พบคอมเมนต์สนใจ ${added.length} ราย — ${brand.brandName}]`,
+              `━━━━━━━━━━━━━━━━━━`,
+              ...added.slice(0, 5).map((a, i) => `${i + 1}. 👤 ${a.name}\n   ${a.estimateSummary}\n   ${a.note}`),
+              `━━━━━━━━━━━━━━━━━━`,
+              `⚡ บันทึกเข้า CRM แล้ว รีบทัก Inbox ปิดการขายได้เลยครับ!`
+            ].join("\n");
+            await pushLineNotificationAndLog({
+              campaign: null,
+              titleSuffix: `🤖 Auto-Scanner พบคอมเมนต์สนใจ ${added.length} ราย (${brand.brandName})`,
+              messageText: msg
+            });
+          }
+        } catch (err) {
+          summary.push({ brandName: brand.brandName, ok: false, error: err.message });
+        }
+      }
+
+      if (totalNewLeads > 0) {
+        saveDB(db);
+        broadcastEvent("leads_updated", { leads: db.leads });
+      }
+
+      return sendJSON(res, 200, {
+        ok: true,
+        autoReply,
+        totalNewLeads,
+        summary
+      });
     }
 
     // 0.11 สำรองและกู้คืนข้อมูลทั้งระบบ (Export / Import JSON Backup — CRM + Brand Kit + รูปจริง)
@@ -2606,7 +2726,29 @@ async function triggerDailyAutopilotRun(options = {}) {
     }
   }
 
-  // ส่งแจ้งเตือนติดตามลูกค้า CRM ค้างในระบบ (ถ้ามี) ควบคู่รอบรันประจำวัน
+  // ทุกวันอาทิตย์: ดึงสถิติจริงจาก Facebook เพื่อวิเคราะห์โพสต์ชนะประจำสัปดาห์และให้ AI เรียนรู้เองอัตโนมัติ
+  try {
+    const bangkokWeekday = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Bangkok", weekday: "short" }).format(new Date());
+    if (bangkokWeekday === "Sun") {
+      const perfResults = [];
+      for (const b of db.brandProfiles || []) {
+        const r = await fetchBrandPostPerformance(b);
+        if (r.ok && r.learningInsights) b.learningInsights = r.learningInsights;
+        perfResults.push(r);
+      }
+      saveDB(db);
+      if (db.settings.line?.enabled) {
+        const winText = formatWeeklyWinnerLineReport(perfResults);
+        pushLineNotificationAndLog({
+          campaign: null,
+          titleSuffix: "🏆 สรุปโพสต์ชนะประจำสัปดาห์ (AI Self-Learning)",
+          messageText: winText
+        }).catch(() => {});
+      }
+    }
+  } catch (e) {}
+
+    // ส่งแจ้งเตือนติดตามลูกค้า CRM ค้างในระบบ (ถ้ามี) ควบคู่รอบรันประจำวัน
   const activePendingLeads = (db.leads || []).filter((l) => l.status !== "won" && l.status !== "lost");
   if (activePendingLeads.length > 0 && db.settings.line?.enabled) {
     const crmMsg = buildCrmFollowUpLineReport(db.leads, db.brandProfiles);

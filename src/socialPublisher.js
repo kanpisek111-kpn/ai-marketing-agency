@@ -1,3 +1,4 @@
+const { getLeadMagnetUrl } = require("./growthSuite");
 // src/socialPublisher.js
 // ระบบจัดการลิงก์เพจหลัก (FB / TikTok / IG / LINE / Web) และระบบสั่งโพสต์ลงเพจอัตโนมัติ (Social Auto-Publisher)
 
@@ -190,14 +191,133 @@ function triggerWindowsAssistedFacebookPost(pageId, message) {
   }
 }
 
-// โพสต์ลงเพจ Facebook จริงผ่าน Facebook Graph API (รองรับทั้ง Photo Post อัปโหลดรูปภาพพร้อมแคปชัน และ Feed Post)
-async function publishToFacebookPage({ pageId, pageAccessToken, message, link, imageUrl }) {
-  // ลองแปลงเป็น Page Token อัตโนมัติหากผู้ใช้เผลอวาง User Token
+// แยกลิงก์ออกจากแคปชันหลักเพื่อหลบ Facebook Reach Penalty (-50%) แล้วเอาลิงก์ไปแปะใน "คอมเมนต์แรก" อัตโนมัติ!
+function splitCaptionAndFirstComment(rawCaption = "", brandProfile = {}) {
+  const lines = String(rawCaption || "").split("\n");
+  const cleanCaptionLines = [];
+  const extractedLinks = [];
+
+  for (const line of lines) {
+    if (/https?:\/\//i.test(line)) {
+      extractedLinks.push(line.trim());
+    } else {
+      cleanCaptionLines.push(line);
+    }
+  }
+
+  const quoteUrl = getLeadMagnetUrl(brandProfile);
+  const lineUrl = (brandProfile?.lineUrl || "").trim();
+  const phone = (brandProfile?.contactPhone || brandProfile?.brandKit?.footerPhone || "").trim();
+  const fbUrl = (brandProfile?.fbUrl || "").trim();
+
+  const cleanCaption = cleanCaptionLines.join("\n").replace(/\n{3,}/g, "\n\n").trim() || rawCaption;
+
+  const firstCommentParts = [
+    `👇 ช่องทางติดต่อ & ประเมินราคาฟรี (กดลิงก์ด้านล่างได้เลยครับ):`,
+    quoteUrl ? `🧮 คำนวณราคา / เช็กสิทธิ์ฟรี 30 วิ: ${quoteUrl}` : "",
+    lineUrl ? `💬 แอด LINE OA ด่วน: ${lineUrl}` : "",
+    phone ? `📞 โทรสอบถามโดยตรง: ${phone}` : "",
+    fbUrl ? `📘 ทัก Inbox เพจ: ${fbUrl}` : ""
+  ].filter(Boolean);
+
+  return {
+    cleanCaptionNoLinks: cleanCaption,
+    firstCommentText: firstCommentParts.join("\n")
+  };
+}
+
+// โพสต์คอมเมนต์แรกใต้โพสต์ตัวเองอัตโนมัติ (Algorithm Hack: ดัน Reach เต็ม 100% + ดักเบอร์ลูกค้าในคอมเมนต์แรก)
+async function postFirstCommentOnFacebook({ postId, pageAccessToken, commentText }) {
+  if (!postId || !pageAccessToken || !commentText) return { ok: false };
+  try {
+    await new Promise((r) => setTimeout(r, 2200));
+    const res = await fetch(`https://graph.facebook.com/v19.0/${encodeURIComponent(postId)}/comments`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        message: commentText,
+        access_token: pageAccessToken
+      })
+    });
+    const data = await res.json();
+    return { ok: res.ok && Boolean(data.id), commentId: data.id || null };
+  } catch (e) {
+    console.warn("First comment warning:", e.message);
+    return { ok: false };
+  }
+}
+
+// อัปโหลดรูปแบบ Unpublished เพื่อนำไปประกอบเป็นอัลบั้ม Multi-Photo บน Facebook
+async function uploadUnpublishedPhoto({ pageId, pageAccessToken, imageUrl }) {
+  const res = await fetch(`https://graph.facebook.com/v19.0/${encodeURIComponent(pageId)}/photos`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      url: imageUrl,
+      published: false,
+      access_token: pageAccessToken
+    })
+  });
+  if (!res.ok) return null;
+  const data = await res.json();
+  return data.id || null;
+}
+
+// โพสต์ลงเพจ Facebook จริงผ่าน Graph API (Beast Mode: อัลบั้มหลายรูป + แคปชันไร้ลิงก์ดัน Reach + คอมเมนต์แรกปักลิงก์อัตโนมัติ!)
+async function publishToFacebookPage({ pageId, pageAccessToken, message, link, imageUrl, extraImageUrls = [], brandProfile = {} }) {
   const resolved = await resolvePageAccessToken(pageId, pageAccessToken);
   const targetPageId = resolved.pageId || pageId;
   const targetToken = resolved.pageAccessToken || pageAccessToken;
 
-  // 1. ถ้ามี URL รูปภาพที่เป็น HTTPS ให้โพสต์แบบ Photo Post (รูปภาพ + แคปชันโพสต์) ทันที
+  const { cleanCaptionNoLinks, firstCommentText } = splitCaptionAndFirstComment(message, brandProfile);
+  const allImages = [imageUrl, ...(Array.isArray(extraImageUrls) ? extraImageUrls : [])]
+    .filter((u, idx, arr) => u && u.startsWith("http") && arr.indexOf(u) === idx)
+    .slice(0, 4);
+
+  // 1. โหมดอัลบั้ม Multi-Photo (2-4 รูป: โปสเตอร์กราฟิก + ภาพผลงานจริง 8K) เพื่อดัน Reach ออร์แกนิกแรงสุด
+  if (allImages.length >= 2) {
+    try {
+      const mediaIds = [];
+      for (const imgUrl of allImages) {
+        const fid = await uploadUnpublishedPhoto({ pageId: targetPageId, pageAccessToken: targetToken, imageUrl: imgUrl });
+        if (fid) mediaIds.push({ media_fbid: fid });
+      }
+
+      if (mediaIds.length >= 2) {
+        const albumRes = await fetch(`https://graph.facebook.com/v19.0/${encodeURIComponent(targetPageId)}/feed`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            message: cleanCaptionNoLinks,
+            attached_media: mediaIds,
+            access_token: targetToken
+          })
+        });
+        if (albumRes.ok) {
+          const albumData = await albumRes.json();
+          const createdPostId = albumData.id;
+          const cmRes = await postFirstCommentOnFacebook({
+            postId: createdPostId,
+            pageAccessToken: targetToken,
+            commentText: firstCommentText
+          });
+          return {
+            success: true,
+            simulated: false,
+            postId: createdPostId,
+            firstCommentPosted: cmRes.ok,
+            platform: "Facebook Page",
+            targetUrl: `https://www.facebook.com/${targetPageId}`,
+            message: `✅ โพสต์อัลบั้ม ${mediaIds.length} รูป${cmRes.ok ? " + แปะลิงก์คอมเมนต์แรกอัตโนมัติ (ดัน Reach เต็ม 100%)" : ""} สำเร็จ! (Post ID: ${createdPostId})`
+          };
+        }
+      }
+    } catch (albumErr) {
+      console.warn("Multi-photo album fallback to single photo:", albumErr.message);
+    }
+  }
+
+  // 2. โหมด Photo Post เดี่ยว + แปะลิงก์ในคอมเมนต์แรกอัตโนมัติ
   if (imageUrl && imageUrl.startsWith("http")) {
     try {
       const photoUrl = `https://graph.facebook.com/v19.0/${encodeURIComponent(targetPageId)}/photos`;
@@ -206,7 +326,7 @@ async function publishToFacebookPage({ pageId, pageAccessToken, message, link, i
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           url: imageUrl,
-          caption: message,
+          caption: cleanCaptionNoLinks,
           access_token: targetToken
         })
       });
@@ -214,13 +334,19 @@ async function publishToFacebookPage({ pageId, pageAccessToken, message, link, i
       if (photoRes.ok) {
         const photoData = await photoRes.json();
         const createdPostId = photoData.post_id || photoData.id;
+        const cmRes = await postFirstCommentOnFacebook({
+          postId: createdPostId,
+          pageAccessToken: targetToken,
+          commentText: firstCommentText
+        });
         return {
           success: true,
           simulated: false,
           postId: createdPostId,
+          firstCommentPosted: cmRes.ok,
           platform: "Facebook Page",
           targetUrl: `https://www.facebook.com/${targetPageId}`,
-          message: `✅ โพสต์รูปภาพผลงานพร้อมแคปชันขึ้นเพจ Facebook จริงสำเร็จ! (Post ID: ${createdPostId})`
+          message: `✅ โพสต์โปสเตอร์ขึ้นเพจ Facebook จริง${cmRes.ok ? " + แปะลิงก์ในคอมเมนต์แรก (Reach สูง)" : ""} สำเร็จ! (Post ID: ${createdPostId})`
         };
       }
       const photoErrText = await photoRes.text();
@@ -230,15 +356,12 @@ async function publishToFacebookPage({ pageId, pageAccessToken, message, link, i
     }
   }
 
-  // 2. ถ้าไม่มีรูปหรือ Photo Post ล้มเหลว ให้โพสต์แบบ Feed Post (ข้อความแคปชัน + ลิงก์)
+  // 3. Fallback: Feed Post + First Comment
   const url = `https://graph.facebook.com/v19.0/${encodeURIComponent(targetPageId)}/feed`;
   const bodyPayload = {
-    message,
+    message: cleanCaptionNoLinks,
     access_token: targetToken
   };
-  if (link && link.startsWith("http") && !link.includes("manager.line.biz")) {
-    bodyPayload.link = link;
-  }
 
   const res = await fetch(url, {
     method: "POST",
@@ -249,7 +372,6 @@ async function publishToFacebookPage({ pageId, pageAccessToken, message, link, i
   if (!res.ok) {
     const errText = await res.text();
     if (errText.includes("(#200)") || errText.includes("pages_manage_posts")) {
-      // เปิดโหมดช่วยโพสต์อัตโนมัติบน Windows: คัดลอกแคปชันเข้า Clipboard + เด้งเปิดหน้าเพจให้กด Ctrl+V ได้ทันที
       triggerWindowsAssistedFacebookPost(targetPageId, message);
       return {
         success: true,
@@ -268,13 +390,19 @@ async function publishToFacebookPage({ pageId, pageAccessToken, message, link, i
   }
 
   const data = await res.json();
+  const cmRes = await postFirstCommentOnFacebook({
+    postId: data.id,
+    pageAccessToken: targetToken,
+    commentText: firstCommentText
+  });
   return {
     success: true,
     simulated: false,
     postId: data.id,
+    firstCommentPosted: cmRes.ok,
     platform: "Facebook Page",
     targetUrl: `https://www.facebook.com/${targetPageId}`,
-    message: `✅ โพสต์ขึ้นเพจ Facebook จริงสำเร็จ! (Post ID: ${data.id})`
+    message: `✅ โพสต์ขึ้นเพจ Facebook จริง${cmRes.ok ? " + แปะลิงก์คอมเมนต์แรก" : ""} สำเร็จ! (Post ID: ${data.id})`
   };
 }
 
@@ -322,12 +450,18 @@ async function executeSocialPublish({ brandProfile, platforms, contentText, camp
     // A. โพสต์ตรงเข้า Facebook Page ผ่าน Graph API ทันที (หากมี Page ID และ Token)
     if (pageId && pageToken) {
       try {
+        const extraImages = [];
+        if (visualAssets?.rawPhotoUrl && visualAssets.rawPhotoUrl.startsWith("http") && visualAssets.rawPhotoUrl !== postImageUrl) {
+          extraImages.push(visualAssets.rawPhotoUrl);
+        }
         const fbRes = await publishToFacebookPage({
           pageId,
           pageAccessToken: pageToken,
           message: cleanCaption,
           link: brandProfile?.websiteUrl || "",
-          imageUrl: postImageUrl
+          imageUrl: postImageUrl,
+          extraImageUrls: extraImages,
+          brandProfile
         });
         results.push(fbRes);
         directFbSuccess = true;

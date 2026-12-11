@@ -3967,3 +3967,60 @@ async function handleRestoreBackupFile(event) {
   }
   event.target.value = "";
 }
+
+async function handleAnalyzeWinningPosts(sendToLine = true) {
+  const btn = document.getElementById("btnAnalyzeWinners");
+  const card = document.getElementById("winnerPerformanceCard");
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = "<span>⏳ กำลังดึงยอดไลก์/แชร์จริง...</span>";
+  }
+  showToast("🏆 กำลังดึงสถิติโพสต์จริงจาก Facebook เพื่อหาโพสต์ชนะและให้ AI เรียนรู้...");
+  try {
+    const res = await fetch("/api/performance/analyze-winners", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ all: true, sendToLine })
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) throw new Error(data.error || "ดึงสถิติไม่สำเร็จ");
+    if (data.brandProfiles) appState.brandProfiles = data.brandProfiles;
+
+    if (card && Array.isArray(data.results)) {
+      card.classList.remove("hidden");
+      card.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+          <strong style="color:#fde68a; font-size:14px;">🏆 รายงานวัดผลโพสต์จริง & AI เรียนรู้โพสต์ชนะ (ส่งเข้า LINE แล้ว)</strong>
+          <span style="font-size:11px; color:#6ee7b7;">🔥 โพสต์ถัดไปใช้อัลบั้มหลายรูป + แปะลิงก์คอมเมนต์แรกอัตโนมัติ</span>
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:10px;">
+          ${data.results
+            .map((r) => {
+              const li = r.learningInsights;
+              if (!r.ok || !li) {
+                return `<div style="background:rgba(30,41,59,0.65); padding:10px 12px; border-radius:10px; border:1px solid rgba(255,255,255,0.08);">
+                  <strong style="color:#f8fafc;">📘 ${escapeHtml(r.brandName)}</strong>
+                  <div style="color:#fbbf24; font-size:12px; margin-top:4px;">🟡 ${escapeHtml(r.reason || "รอเชื่อม FB Token")}</div>
+                </div>`;
+              }
+              return `<div style="background:rgba(30,41,59,0.7); padding:11px 13px; border-radius:10px; border:1px solid rgba(245,158,11,0.3);">
+                <strong style="color:#f8fafc; font-size:13px;">📘 ${escapeHtml(r.brandName)}</strong>
+                <div style="margin:5px 0; font-size:12px; color:#93c5fd;">👍 ${li.totalLikes} ไลก์ • 💬 ${li.totalComments} คอมเมนต์ • 🔁 ${li.totalShares} แชร์ (${li.analyzedPostsCount} โพสต์)</div>
+                ${li.topPost ? `<div style="font-size:11.5px; color:#fde68a;">🥇 ชนะอันดับ 1 [${escapeHtml(li.topPost.date)}]: ${escapeHtml(li.topPost.snippet.slice(0, 68))}...</div>` : ""}
+                <div style="font-size:11.5px; color:#6ee7b7; margin-top:4px;">🧠 แนวที่ชนะ: <strong>${escapeHtml(li.winningPillar)}</strong></div>
+              </div>`;
+            })
+            .join("")}
+        </div>
+      `;
+    }
+    showToast("✅ วิเคราะห์โพสต์ชนะครบทุกเพจและส่งรายงานเข้า LINE เรียบร้อย!");
+  } catch (err) {
+    showToast("❌ วัดผลไม่สำเร็จ: " + err.message);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = "<span>🏆 วัดผลโพสต์ชนะ</span>";
+    }
+  }
+}

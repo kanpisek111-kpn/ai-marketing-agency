@@ -39,8 +39,12 @@ jobs:
       - name: Scan All Facebook Pages for Buying-Intent Comments
         run: |
           AUTO_REPLY="${{ github.event.inputs.auto_reply || 'true' }}"
+          FORCE_VAL="false"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            FORCE_VAL="true"
+          fi
           curl -s -f --max-time 60 \
             -X POST "$APP_URL/api/cron/scan-all-comments" \
             -H "Content-Type: application/json" \
-            -d "{\"autoReply\":${AUTO_REPLY}}" | tee /tmp/scan_res.json
+            -d "{\"autoReply\":${AUTO_REPLY},\"force\":${FORCE_VAL}}" | tee /tmp/scan_res.json
           echo ""

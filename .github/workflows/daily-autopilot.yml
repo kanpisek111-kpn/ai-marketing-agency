@@ -2,11 +2,10 @@ name: AI Marketing Daily Autopilot (09:30 TH)
 
 on:
   schedule:
-    # ใช้ 3 รอบสำรองเวลานอกช่วงพีค (:00/:30 ที่ GitHub มักข้าม) ระบบมีกันรันซ้ำในวันเดียวกันอยู่แล้ว รอบแรกที่ติดจะทำงาน 1 ครั้ง รอบหลังข้ามให้อัตโนมัติ
-    # 02:22 UTC = 09:22 น. | 02:34 UTC = 09:34 น. | 02:52 UTC = 09:52 น. (เวลาประเทศไทย)
-    - cron: "22 2 * * *"
-    - cron: "34 2 * * *"
-    - cron: "52 2 * * *"
+    # ใช้ 2 รอบเช้าเวลานอกช่วงพีค (:00/:30 ที่ GitHub มักข้าม) + ฝั่ง Server มีตัวล็อกช่วงเวลา 09:00-12:30 น. (ห้ามรันตอนดึกเด็ดขาดแม้ GitHub ดีเลย์!)
+    # 02:20 UTC = 09:20 น. | 02:45 UTC = 09:45 น. (เวลาประเทศไทย)
+    - cron: "20 2 * * *"
+    - cron: "45 2 * * *"
   workflow_dispatch:
     inputs:
       force:
@@ -68,7 +67,7 @@ jobs:
             FORCE_VAL="${{ github.event.inputs.force || 'true' }}"
           fi
 
-          PAYLOAD="{\"source\":\"github-actions\",\"waitForCompletion\":true,\"force\":${FORCE_VAL}"
+          PAYLOAD="{\"source\":\"github-actions\",\"waitForCompletion\":false,\"force\":${FORCE_VAL}"
 
           if [ "${{ github.event.inputs.auto_post }}" = "true" ]; then
             PAYLOAD="${PAYLOAD},\"autoPostWithoutApproval\":true"
@@ -83,9 +82,9 @@ jobs:
           fi
 
           PAYLOAD="${PAYLOAD}}"
-          echo "🚀 กำลังสั่งรัน Autopilot: $PAYLOAD"
+          echo "🚀 กำลังสั่งรัน Autopilot (Async Background Mode - ไม่ติด Timeout): $PAYLOAD"
 
-          HTTP_CODE=$(curl -s -o /tmp/cron_res.json -w "%{http_code}" --max-time 180 \
+          HTTP_CODE=$(curl -s -o /tmp/cron_res.json -w "%{http_code}" --max-time 60 \
             -X POST "$APP_URL/api/cron/daily-run" \
             -H "Content-Type: application/json" \
             -d "$PAYLOAD")

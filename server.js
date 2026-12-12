@@ -751,14 +751,13 @@ const server = http.createServer(async (req, res) => {
       return sendJSON(res, 200, { ok: true, scheduler: db.settings.scheduler, settings: db.settings });
     }
 
-    // 0.2 Cloud Cron Trigger (สำหรับ GitHub Actions / UptimeRobot / กดสั่งจากมือถือ เพื่อปลุก Render และรันอัตโนมัติทุกวัน 24/7)
+    // 0.2 Cloud Cron Trigger (สำหรับ cron-job.org / GitHub Actions / กดสั่งจากมือถือ เพื่อปลุก Render และรันอัตโนมัติทุกวัน 24/7)
     if (pathname === "/api/cron/daily-run" && (req.method === "GET" || req.method === "POST")) {
       const body = req.method === "POST" ? await parseBody(req) : {};
       const force = parsedUrl.searchParams.get("force") === "1" || body.force === true;
+      // Default เป็น false (ตอบกลับ HTTP 200 ทันทีแล้วรันเบื้องหลังทีละเพจ) เพื่อกัน cron-job.org (30s) และ GitHub Actions (180s) ติด Timeout
       const waitForCompletion =
-        req.method === "GET"
-          ? parsedUrl.searchParams.get("wait") === "1"
-          : body.waitForCompletion !== false;
+        parsedUrl.searchParams.get("wait") === "1" || body.waitForCompletion === true;
       const source = parsedUrl.searchParams.get("source") || body.source || "cloud-cron";
       const overrideAutoPost =
         parsedUrl.searchParams.has("autoPost")
@@ -778,7 +777,12 @@ const server = http.createServer(async (req, res) => {
 
       const now = new Date();
       const todayDate = now.toLocaleDateString("en-GB", { timeZone: "Asia/Bangkok" });
-      const timeBangkok = now.toLocaleTimeString("en-GB", { timeZone: "Asia/Bangkok", hour: "2-digit", minute: "2-digit" });
+      const timeBangkok = now.toLocaleTimeString("en-GB", {
+        timeZone: "Asia/Bangkok",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false
+      });
 
       if (!schedulerConfig.enabled && !force) {
         return sendJSON(res, 200, {
@@ -789,6 +793,39 @@ const server = http.createServer(async (req, res) => {
           timeBangkok,
           scheduler: schedulerConfig
         });
+      }
+
+      // ล็อกช่วงเวลาไทยอัตโนมัติ (กัน GitHub Actions ฟรีดีเลย์ข้ามคืนแล้วเผลอมารันตอนตี 1!)
+      // อนุญาตเฉพาะช่วงก่อนเวลานัด 30 นาที ถึงหลังเวลานัด 3 ชั่วโมง (เช่น ตั้ง 09:30 น. -> รันได้เฉพาะ 09:00 - 12:30 น.)
+      if (!force) {
+        const [bkkH, bkkM] = timeBangkok.split(":").map((n) => parseInt(n, 10) || 0);
+        const nowMins = bkkH * 60 + bkkM;
+        const [targetH, targetM] = String(schedulerConfig.dailyTime || "09:30")
+          .split(":")
+          .map((n) => parseInt(n, 10));
+        const targetMins =
+          (Number.isFinite(targetH) ? targetH : 9) * 60 +
+          (Number.isFinite(targetM) ? targetM : 30);
+        const minAllowed = Math.max(7 * 60, targetMins - 30);
+        const maxAllowed = Math.min(22 * 60, targetMins + 180);
+        const fmtMins = (m) =>
+          `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+
+        if (nowMins < minAllowed || nowMins > maxAllowed) {
+          console.log(
+            `🛡️ [Daily Cron Guard] ข้ามรอบจาก ${source} เพราะเวลาไทยตอนนี้คือ ${timeBangkok} น. (อยู่นอกช่วงที่อนุญาต ${fmtMins(minAllowed)}-${fmtMins(maxAllowed)} น.)`
+          );
+          return sendJSON(res, 200, {
+            ok: true,
+            triggered: false,
+            skippedByTimeGuard: true,
+            reason: `Skipped: outside allowed Thai window (${fmtMins(minAllowed)}-${fmtMins(maxAllowed)} TH; current ${timeBangkok} TH)`,
+            todayDate,
+            timeBangkok,
+            allowedWindow: `${fmtMins(minAllowed)}-${fmtMins(maxAllowed)}`,
+            scheduler: schedulerConfig
+          });
+        }
       }
 
       if (!force && (lastDailyRunDate === todayDate || schedulerConfig.lastRunDate === todayDate)) {
@@ -813,6 +850,7 @@ const server = http.createServer(async (req, res) => {
       return sendJSON(res, 200, {
         ok: true,
         triggered: true,
+        asyncBackground: !waitForCompletion,
         source,
         todayDate,
         timeBangkok,
@@ -1243,7 +1281,28 @@ const server = http.createServer(async (req, res) => {
     // 0.106 Auto-Scanner สแกนคอมเมนต์ลูกค้าสนใจครบทุกเพจ + ตอบคอมเมนต์กลับอัตโนมัติ + เก็บเข้า CRM & แจ้ง LINE (เรียกทุก 2 ชม.)
     if (pathname === "/api/cron/scan-all-comments" && (req.method === "GET" || req.method === "POST")) {
       const body = req.method === "POST" ? await parseBody(req) : {};
+      const force = parsedUrl.searchParams.get("force") === "1" || body.force === true;
       const autoReply = body.autoReply !== undefined ? Boolean(body.autoReply) : parsedUrl.searchParams.get("autoReply") !== "0";
+
+      // ล็อกเวลาทำการไทย (08:00 - 22:00 น.) กัน GitHub Actions ดีเลย์แล้วสแกนแจ้งเตือนตอนกลางคืน
+      const timeBangkok = new Date().toLocaleTimeString("en-GB", {
+        timeZone: "Asia/Bangkok",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false
+      });
+      if (!force) {
+        const [bkkH] = timeBangkok.split(":").map((n) => parseInt(n, 10) || 0);
+        if (bkkH < 8 || bkkH >= 22) {
+          return sendJSON(res, 200, {
+            ok: true,
+            skipped: true,
+            reason: `Skipped: outside Thai business hours (08:00-22:00 TH; current ${timeBangkok} TH)`,
+            timeBangkok
+          });
+        }
+      }
+
       if (!db.leads) db.leads = [];
 
       const summary = [];
@@ -2756,45 +2815,56 @@ async function triggerDailyAutopilotRun(options = {}) {
     saveDB(db);
     broadcastEvent("campaign_created", { campaign });
     createdCampaigns.push(campaign);
-
-    if (waitForCompletion) {
-      await executeCampaignPipeline(campaign.id);
-    } else {
-      executeCampaignPipeline(campaign.id);
-    }
   }
 
-  // ทุกวันอาทิตย์: ดึงสถิติจริงจาก Facebook เพื่อวิเคราะห์โพสต์ชนะประจำสัปดาห์และให้ AI เรียนรู้เองอัตโนมัติ
-  try {
-    const bangkokWeekday = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Bangkok", weekday: "short" }).format(new Date());
-    if (bangkokWeekday === "Sun") {
-      const perfResults = [];
-      for (const b of db.brandProfiles || []) {
-        const r = await fetchBrandPostPerformance(b);
-        if (r.ok && r.learningInsights) b.learningInsights = r.learningInsights;
-        perfResults.push(r);
-      }
-      saveDB(db);
-      if (db.settings.line?.enabled) {
-        const winText = formatWeeklyWinnerLineReport(perfResults);
-        pushLineNotificationAndLog({
-          campaign: null,
-          titleSuffix: "🏆 สรุปโพสต์ชนะประจำสัปดาห์ (AI Self-Learning)",
-          messageText: winText
-        }).catch(() => {});
+  // ฟังก์ชันรันทีละเพจตามลำดับ (กันชน Rate Limit ของ Gemini 3.5 Flash และส่ง LINE เป็นระเบียบทีละเพจ)
+  const runSequentialPipelines = async () => {
+    for (const camp of createdCampaigns) {
+      try {
+        await executeCampaignPipeline(camp.id);
+      } catch (err) {
+        console.error(`[Daily Autopilot] Pipeline error for ${camp.projectName}:`, err.message);
       }
     }
-  } catch (e) {}
+
+    // ทุกวันอาทิตย์: ดึงสถิติจริงจาก Facebook เพื่อวิเคราะห์โพสต์ชนะประจำสัปดาห์และให้ AI เรียนรู้เองอัตโนมัติ
+    try {
+      const bangkokWeekday = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Bangkok", weekday: "short" }).format(new Date());
+      if (bangkokWeekday === "Sun") {
+        const perfResults = [];
+        for (const b of db.brandProfiles || []) {
+          const r = await fetchBrandPostPerformance(b);
+          if (r.ok && r.learningInsights) b.learningInsights = r.learningInsights;
+          perfResults.push(r);
+        }
+        saveDB(db);
+        if (db.settings.line?.enabled) {
+          const winText = formatWeeklyWinnerLineReport(perfResults);
+          pushLineNotificationAndLog({
+            campaign: null,
+            titleSuffix: "🏆 สรุปโพสต์ชนะประจำสัปดาห์ (AI Self-Learning)",
+            messageText: winText
+          }).catch(() => {});
+        }
+      }
+    } catch (e) {}
 
     // ส่งแจ้งเตือนติดตามลูกค้า CRM ค้างในระบบ (ถ้ามี) ควบคู่รอบรันประจำวัน
-  const activePendingLeads = (db.leads || []).filter((l) => l.status !== "won" && l.status !== "lost");
-  if (activePendingLeads.length > 0 && db.settings.line?.enabled) {
-    const crmMsg = buildCrmFollowUpLineReport(db.leads, db.brandProfiles);
-    pushLineNotificationAndLog({
-      campaign: null,
-      titleSuffix: `🔔 แจ้งเตือนตามลูกค้า CRM (${activePendingLeads.length} ราย)`,
-      messageText: crmMsg
-    }).catch(() => {});
+    const activePendingLeads = (db.leads || []).filter((l) => l.status !== "won" && l.status !== "lost");
+    if (activePendingLeads.length > 0 && db.settings.line?.enabled) {
+      const crmMsg = buildCrmFollowUpLineReport(db.leads, db.brandProfiles);
+      pushLineNotificationAndLog({
+        campaign: null,
+        titleSuffix: `🔔 แจ้งเตือนตามลูกค้า CRM (${activePendingLeads.length} ราย)`,
+        messageText: crmMsg
+      }).catch(() => {});
+    }
+  };
+
+  if (waitForCompletion) {
+    await runSequentialPipelines();
+  } else {
+    runSequentialPipelines().catch((e) => console.error("[Daily Autopilot Background Error]", e.message));
   }
 
   return { campaigns: createdCampaigns };

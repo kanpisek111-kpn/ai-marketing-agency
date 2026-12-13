@@ -580,11 +580,42 @@ function renderLeadMagnetPageHtml({ slug, brandProfile }) {
 }
 
 // =========================================================================
-// 4. ระบบสแกนคอมเมนต์ Facebook เพื่อดักลูกค้าทัก "สนใจ / ราคา"
+// 4. ระบบสแกนคอมเมนต์ Facebook เพื่อดักลูกค้าทัก "สนใจ / ราคา" + ตอบคอมเมนต์ + ทัก Inbox (Private DM) อัตโนมัติ!
 // =========================================================================
-const BUYING_INTENT_KEYWORDS = ["สนใจ", "ราคา", "เท่าไหร่", "สอบถาม", "ขอรายละเอียด", "ทัก", "ขนาด", "ไซส์", "กู้", "สินเชื่อ", "ประเมิน", "พิกัด", "สั่ง", "จอง", "กี่บาท"];
+const BUYING_INTENT_KEYWORDS = ["สนใจ", "ราคา", "เท่าไหร่", "สอบถาม", "ขอรายละเอียด", "ทัก", "ขนาด", "ไซส์", "กู้", "สินเชื่อ", "ประเมิน", "พิกัด", "สั่ง", "จอง", "กี่บาท", "ขอแบบ", "inbox", "dm"];
 
-async function scanFacebookPageCommentsForLeads({ brandProfile, existingCommentIds = [], autoReply = false }) {
+function buildCommentCloserMessages(brandProfile = {}, customerName = "") {
+  const niche = detectBusinessNiche(brandProfile);
+  const name = brandProfile.brandName || "เพจของเรา";
+  const phone = brandProfile.contactPhone || brandProfile.brandKit?.footerPhone || "061-579-5630";
+  const quoteUrl = getLeadMagnetUrl(brandProfile);
+  const greet = customerName ? `คุณ${customerName.replace(/^คุณ/, "")}` : "คุณลูกค้า";
+
+  if (niche === "builtin") {
+    return {
+      publicReply: `ขอบคุณที่สนใจงานบิ้วอินจาก ${name} นะครับ ${greet} 😊 แอดมินส่งรายละเอียด + ลิงก์ประเมินราคาฟรีให้ทางแชท (Inbox) เรียบร้อยแล้วครับ เช็กข้อความได้เลย ✨`,
+      privateDm: `สวัสดีครับ ${greet} จากเพจ ${name} 🏠✨\nขอบคุณที่สนใจงานบิ้วอินกับทางเรานะครับ!\n\n🎁 สิทธิพิเศษเดือนนี้: ฟรีวัดพื้นที่หน้างาน + ฟรีออกแบบ 3D ให้เห็นห้องจริงก่อนทำ!\n🧮 ลองกดคำนวณงบบิ้วอินคร่าวๆ ใน 30 วิ ได้ที่นี่ครับ:\n${quoteUrl}\n\nหรือส่งรูปห้อง/จุดที่อยากทำมาในแชทนี้ได้เลย ทีมช่างช่วยประเมินราคาให้ฟรีครับ (โทรด่วน: ${phone})`
+    };
+  }
+  if (niche === "construction") {
+    return {
+      publicReply: `ขอบคุณที่สนใจสร้างบ้าน/รีโนเวทกับ ${name} นะครับ ${greet} 🏗️ แอดมินส่งรายละเอียดแบบบ้านและสิทธิ์ช่วยยื่นสินเชื่อฟรีให้ทาง Inbox แล้วนะครับ เช็กแชทได้เลยครับ 😊`,
+      privateDm: `สวัสดีครับ ${greet} จากเพจ ${name} 🏗️✨\nขอบคุณที่สอบถามเข้ามานะครับ!\n\n🏡 เรามีแบบบ้านงบไม่เกิน 1 ล้าน พร้อมบริการช่วยเดินเรื่องยื่นกู้ธนาคาร + ฟรีออกแบบ + ฟรีขออนุญาตครบวงจรครับ\n🏦 กดเช็กวงเงินกู้ & ประเมินงบสร้างบ้านฟรีใน 30 วิ:\n${quoteUrl}\n\nแจ้งอำเภอที่ดินหรือส่งเบอร์โทรไว้ในแชทนี้ได้เลย เดี๋ยวทีมวิศวกรช่วยดูแลให้ฟรีครับ (โทร: ${phone})`
+    };
+  }
+  if (niche === "pet") {
+    return {
+      publicReply: `ขอบคุณที่สนใจเตียงน้องหมาจาก ${name} นะคะ ${greet} 🐶💕 แอดมินส่งรายละเอียดโปรเปิดตัว + ไซส์แนะนำให้ทางแชท (Inbox) แล้วค่า เช็กข้อความได้เลยนะคะ ✨`,
+      privateDm: `สวัสดีค่า ${greet} จากเพจ ${name} 🐶🛏️💕\nขอบคุณที่เอ็นดูเตียงน้องหมาพร้อมชุดเบาะนุ่ม+หมอนเข้าชุดของทางร้านนะคะ!\n\n🐾 กดเลือกไซส์เตียงที่พอดีกับพันธุ์น้องหมาใน 10 วิ + รับราคาโปรเปิดตัว:\n${quoteUrl}\n\nหรือพิมพ์บอกพันธุ์และน้ำหนักน้องหมาในแชทนี้ได้เลย แอดมินช่วยเลือกไซส์และสีที่น่ารักที่สุดให้ค่า 😊`
+    };
+  }
+  return {
+    publicReply: `ขอบคุณที่สนใจนะครับ ${greet} 😊 แอดมินส่งรายละเอียดและโปรโมชันพิเศษให้ทางแชท (Inbox) เรียบร้อยแล้วครับ ✨`,
+    privateDm: `สวัสดีครับ ${greet} จาก ${name} ✨\nขอบคุณที่สนใจสอบถามนะครับ กดดูรายละเอียดและประเมินราคาฟรีได้ที่นี่:\n${quoteUrl}\nหรือพิมพ์สอบถามในแชทนี้ได้เลยครับ ยินดีดูแลเต็มที่!`
+  };
+}
+
+async function scanFacebookPageCommentsForLeads({ brandProfile, existingCommentIds = [], autoReply = false, autoPrivateDm = true }) {
   const pageId = (brandProfile?.fbPageId || "").trim();
   const token = (brandProfile?.fbPageAccessToken || "").trim();
   if (!pageId || !token) {
@@ -605,7 +636,6 @@ async function scanFacebookPageCommentsForLeads({ brandProfile, existingCommentI
 
   const foundLeads = [];
   const closerKit = getSalesCloserKit(brandProfile);
-  const defaultReply = `ขอบคุณที่สนใจนะครับ 😊 แอดมินส่งรายละเอียดให้ทางแชท (Inbox) แล้ว หรือสามารถทักแชท/คลิกประเมินราคาฟรีที่หน้าเพจได้เลยครับ ✨`;
 
   for (const post of postsData.data || []) {
     const comments = post.comments?.data || [];
@@ -613,32 +643,73 @@ async function scanFacebookPageCommentsForLeads({ brandProfile, existingCommentI
       if (!cm.id || existingCommentIds.includes(cm.id)) continue;
       const text = String(cm.message || "").trim();
       if (!text) continue;
+      // ข้ามคอมเมนต์ที่เพจเราเองเป็นคนโพสต์ (เช่น คอมเมนต์แรกปักลิงก์)
+      if (cm.from?.id && String(cm.from.id) === String(pageId)) continue;
       const isHot = BUYING_INTENT_KEYWORDS.some((kw) => text.toLowerCase().includes(kw));
       if (!isHot) continue;
 
+      const customerName = cm.from?.name || "";
+      const { publicReply, privateDm } = buildCommentCloserMessages(brandProfile, customerName);
+
       let replied = false;
+      let dmSent = false;
+      let dmError = "";
+
       if (autoReply) {
+        // 1. ตอบกลับคอมเมนต์ใต้โพสต์ทันที (ช่วยดัน Engagement โพสต์ด้วย!)
         try {
           const repRes = await fetch(
             `https://graph.facebook.com/v19.0/${encodeURIComponent(cm.id)}/comments`,
             {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ message: defaultReply, access_token: token })
+              body: JSON.stringify({ message: publicReply, access_token: token })
             }
           );
           if (repRes.ok) replied = true;
         } catch (e) {}
+
+        // 2. ยิง Private Reply ทักเข้าแชท Inbox (Messenger DM) ของลูกค้าโดยตรงทันที!
+        if (autoPrivateDm) {
+          try {
+            const dmRes = await fetch(
+              `https://graph.facebook.com/v19.0/${encodeURIComponent(cm.id)}/private_replies`,
+              {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ message: privateDm, access_token: token })
+              }
+            );
+            const dmData = await dmRes.json();
+            if (dmRes.ok && dmData.id) {
+              dmSent = true;
+            } else {
+              dmError = dmData?.error?.message || "";
+            }
+          } catch (e) {
+            dmError = e.message;
+          }
+        }
+      }
+
+      let noteText = "🔥 คอมเมนต์สนใจสินค้า (รอทัก Inbox ปิดการขาย)";
+      if (replied && dmSent) {
+        noteText = "⚡ ตอบคอมเมนต์ + ทัก Inbox (Private DM พร้อมลิงก์ประเมินราคา) อัตโนมัติแล้ว!";
+      } else if (replied) {
+        noteText = "✅ ตอบคอมเมนต์อัตโนมัติแล้ว" + (dmError ? ` (ทัก DM ต้องเพิ่มสิทธิ์ pages_messaging)` : "");
+      } else if (dmSent) {
+        noteText = "💬 ส่งข้อความทัก Inbox (Private DM) ให้ลูกค้าอัตโนมัติแล้ว!";
       }
 
       foundLeads.push({
         commentId: cm.id,
         postId: post.id,
-        name: cm.from?.name || "ลูกค้าจากคอมเมนต์ Facebook",
-        contact: `FB Comment (${cm.from?.name || cm.id})`,
+        name: customerName || "ลูกค้าจากคอมเมนต์ Facebook",
+        contact: `FB Comment (${customerName || cm.id})`,
         estimateSummary: `คอมเมนต์ใต้โพสต์: "${text.slice(0, 140)}"`,
-        note: replied ? "✅ ระบบตอบคอมเมนต์กลับอัตโนมัติแล้ว" : "🔥 คอมเมนต์สนใจสินค้า (รอทัก Inbox ปิดการขาย)",
+        note: noteText,
         replied,
+        dmSent,
         suggestedScript: closerKit.scripts[0]?.text || ""
       });
     }

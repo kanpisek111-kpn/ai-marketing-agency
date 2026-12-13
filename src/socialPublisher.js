@@ -579,7 +579,13 @@ async function executeSocialPublish({ brandProfile, platforms, contentText, camp
     if (pageId && pageToken) {
       try {
         const extraImages = [];
-        if (visualAssets?.rawPhotoUrl && visualAssets.rawPhotoUrl.startsWith("http") && visualAssets.rawPhotoUrl !== postImageUrl) {
+        const realBrandPhotos = Array.isArray(brandProfile?.brandKit?.realPhotos)
+          ? brandProfile.brandKit.realPhotos.filter((u) => typeof u === "string" && u.startsWith("https://"))
+          : [];
+        for (const rp of realBrandPhotos.slice(0, 3)) {
+          if (rp !== postImageUrl && !extraImages.includes(rp)) extraImages.push(rp);
+        }
+        if (extraImages.length === 0 && visualAssets?.rawPhotoUrl && visualAssets.rawPhotoUrl.startsWith("http") && visualAssets.rawPhotoUrl !== postImageUrl) {
           extraImages.push(visualAssets.rawPhotoUrl);
         }
         const fbRes = await publishToFacebookPage({
@@ -727,7 +733,10 @@ async function executeSocialPublish({ brandProfile, platforms, contentText, camp
   // 2B. โพสต์ลง TikTok จริง (TikTok Content Posting API v2 Photo Carousel -> fallback Webhook -> โหมดเตรียมพร้อม)
   if (targetPlatforms.includes("TikTok")) {
     const ttPosterJpg = (visualAssets?.tiktokVerticalImageUrl || visualAssets?.igSquareImageUrl || postImageUrl || "").replace(/\.png(\?|$)/i, ".jpg$1");
-    const ttPhotos = [ttPosterJpg, visualAssets?.rawPhotoUrl].filter((u) => u && u.startsWith("https://"));
+    const reelSlides = Array.isArray(visualAssets?.reelsSlideUrls) && visualAssets.reelsSlideUrls.length >= 2
+      ? visualAssets.reelsSlideUrls
+      : [ttPosterJpg, visualAssets?.rawPhotoUrl];
+    const ttPhotos = reelSlides.filter((u) => u && u.startsWith("https://")).slice(0, 4);
 
     const ttRes = await publishToTikTokDirect({
       accessToken: brandProfile?.tiktokAccessToken || "",

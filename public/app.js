@@ -3688,6 +3688,11 @@ async function loadGraphicStudio() {
 
     renderStudioRealPhotosGrid();
     refreshStudioPosterPreview();
+    if (typeof refreshReelsStudioSlides === "function") refreshReelsStudioSlides();
+    const toggleCloserEl = document.getElementById("toggleLineAiCloser");
+    if (toggleCloserEl) {
+      toggleCloserEl.checked = appState.settings?.line?.aiSalesCloserEnabled !== false;
+    }
   } catch (err) {
     console.warn("loadGraphicStudio error:", err.message);
   }
@@ -4027,6 +4032,307 @@ async function handleAnalyzeWinningPosts(sendToLine = true) {
     if (btn) {
       btn.disabled = false;
       btn.innerHTML = "<span>🏆 วัดผลโพสต์ชนะ</span>";
+    }
+  }
+}
+
+// ==========================================
+// 📘 AUTO-PULL REAL FACEBOOK PHOTOS & LOGO
+// ==========================================
+async function handleSyncFbRealPhotos() {
+  const btn = document.getElementById("btnSyncFbPhotos");
+  const brandId = appState.settings?.activeBrandId || "";
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "⏳ กำลังดูดรูปจริงจากเพจ FB...";
+  }
+  showToast("📘 กำลังดึงรูปผลงานจริง + โลโก้เพจจาก Facebook Graph API...");
+  try {
+    const res = await fetch("/api/brands/sync-fb-photos", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ brandId, all: false })
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) throw new Error(data.error || "ดูดรูปไม่สำเร็จ");
+    const r0 = (data.results || [])[0];
+    if (r0 && !r0.ok) {
+      showToast("⚠️ " + (r0.error || "เพจนี้ยังไม่ได้เชื่อม FB Token หรือยังไม่มีรูปในอัลบั้ม"));
+      return;
+    }
+    if (data.brandProfiles) appState.brandProfiles = data.brandProfiles;
+    if (data.brandKit) currentBrandKit = data.brandKit;
+    renderStudioRealPhotosGrid();
+    refreshStudioPosterPreview();
+    refreshReelsStudioSlides();
+    showToast(`✅ ดูดรูปหน้างานจริง ${r0?.addedPhotos || 0} รูป${r0?.logoUrl ? " + โลโก้เพจ" : ""} สำเร็จ! อัปเดตลงโปสเตอร์ & คลิป Reels แล้ว`);
+  } catch (err) {
+    showToast("❌ ดูดรูปจาก Facebook ไม่สำเร็จ: " + err.message);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "📘 ดูดรูปจริง + โลโก้จากเพจ FB";
+    }
+  }
+}
+
+// ==========================================
+// 🎬 AI REELS & TIKTOK 9:16 VIDEO STUDIO (KEN BURNS 30FPS)
+// ==========================================
+let currentReelsSlideUrls = [];
+let reelsAnimRunning = false;
+
+async function refreshReelsStudioSlides() {
+  const grid = document.getElementById("reelsSlidesGrid");
+  if (!grid) return;
+
+  const brandId = appState.settings?.activeBrandId || "";
+  const headline = (document.getElementById("studioTestHeadline")?.value || "").trim();
+  const qs = new URLSearchParams();
+  if (brandId) qs.set("brandId", brandId);
+  if (headline) qs.set("headline", headline);
+
+  try {
+    const res = await fetch(`/api/reels/storyboard?${qs.toString()}`);
+    if (!res.ok) return;
+    const data = await res.json();
+    const slides = data.storyboard?.slides || [];
+    const ts = Date.now();
+    currentReelsSlideUrls = slides.map((s) => `${s.pngUrl}&t=${ts}`);
+
+    grid.innerHTML = slides
+      .map((s, idx) => {
+        const imgUrl = currentReelsSlideUrls[idx];
+        return `
+          <div style="background:rgba(15,23,42,0.8); border:1px solid rgba(255,255,255,0.12); border-radius:12px; overflow:hidden; display:flex; flex-direction:column;">
+            <div style="aspect-ratio:9/16; background:#060b18; overflow:hidden;">
+              <img src="${imgUrl}" alt="Slide ${s.index}" style="width:100%; height:100%; object-fit:cover; display:block;" />
+            </div>
+            <div style="padding:7px 8px; display:flex; justify-content:space-between; align-items:center; gap:4px;">
+              <span style="font-size:11px; color:#f9a8d4; font-weight:600;">เฟรม ${s.index}/4</span>
+              <a href="${imgUrl}" download="reels-slide-${s.index}.png" style="font-size:11px; color:#7dd3fc; text-decoration:none; font-weight:600;">⬇️ PNG</a>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+
+    // วาดเฟรมแรกเป็นหน้าปกบนเครื่องเล่นมือถือทันที
+    if (currentReelsSlideUrls[0]) {
+      const canvas = document.getElementById("reelsMotionCanvas");
+      if (canvas) {
+        const ctx = canvas.getContext("2d");
+        const img = new Image();
+        img.crossOrigin = "anonymous";
+        img.onload = () => {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        };
+        img.src = currentReelsSlideUrls[0];
+      }
+    }
+  } catch (err) {
+    console.warn("refreshReelsStudioSlides error:", err.message);
+  }
+}
+
+function loadCanvasImage(url) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error("โหลดภาพสไลด์ไม่สำเร็จ"));
+    img.src = url;
+  });
+}
+
+async function handlePlayReelsPreview(recordAndDownload = false) {
+  if (reelsAnimRunning) return;
+  const canvas = document.getElementById("reelsMotionCanvas");
+  const overlay = document.getElementById("reelsStatusOverlay");
+  const dlLink = document.getElementById("reelsDownloadVideoLink");
+  const playBtn = document.getElementById("btnPlayReelsPreview");
+  const expBtn = document.getElementById("btnExportReelsVideo");
+  if (!canvas) return;
+
+  if (!currentReelsSlideUrls || currentReelsSlideUrls.length === 0) {
+    await refreshReelsStudioSlides();
+  }
+  if (!currentReelsSlideUrls || currentReelsSlideUrls.length === 0) {
+    showToast("⚠️ ยังไม่มีสไลด์ 9:16 กรุณากดรีเฟรชสไลด์ก่อนครับ");
+    return;
+  }
+
+  reelsAnimRunning = true;
+  if (playBtn) playBtn.disabled = true;
+  if (expBtn) expBtn.disabled = true;
+  if (dlLink) dlLink.classList.add("hidden");
+  if (overlay) overlay.textContent = "⏳ กำลังโหลด 4 เฟรม 9:16 ระดับ HD...";
+
+  try {
+    const images = await Promise.all(currentReelsSlideUrls.map((u) => loadCanvasImage(u)));
+    const ctx = canvas.getContext("2d");
+    const W = canvas.width;
+    const H = canvas.height;
+    const slideDurationMs = 3000;
+    const fadeMs = 420;
+    const totalDurationMs = images.length * slideDurationMs;
+
+    let recorder = null;
+    const chunks = [];
+    let chosenMime = "video/webm";
+
+    if (recordAndDownload) {
+      if (typeof MediaRecorder === "undefined" || !canvas.captureStream) {
+        throw new Error("เบราว์เซอร์นี้ไม่รองรับการอัดวิดีโออัตโนมัติ (แนะนำใช้ Chrome/Edge)");
+      }
+      const stream = canvas.captureStream(30);
+      const mimeCandidates = ["video/mp4;codecs=avc1", "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"];
+      chosenMime = mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m)) || "video/webm";
+      recorder = new MediaRecorder(stream, { mimeType: chosenMime, videoBitsPerSecond: 3500000 });
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+      };
+      recorder.start(200);
+      showToast("🎬 กำลังเรนเดอร์คลิป Reels/TikTok 9:16 (12 วินาที) กรุณารอสักครู่...");
+    }
+
+    const startTime = performance.now();
+
+    await new Promise((resolve) => {
+      function drawFrame(now) {
+        const elapsed = now - startTime;
+        if (elapsed >= totalDurationMs) {
+          resolve();
+          return;
+        }
+        const idx = Math.min(images.length - 1, Math.floor(elapsed / slideDurationMs));
+        const localT = (elapsed % slideDurationMs) / slideDurationMs;
+        const img = images[idx];
+
+        // Ken Burns Smooth Slow-Zoom (1.00 -> 1.07)
+        const zoom = 1.0 + localT * 0.065;
+        const dw = W * zoom;
+        const dh = H * zoom;
+        const dx = (W - dw) / 2;
+        const dy = (H - dh) / 2;
+
+        ctx.clearRect(0, 0, W, H);
+        ctx.globalAlpha = 1;
+        ctx.drawImage(img, dx, dy, dw, dh);
+
+        // Crossfade smoothly into next slide
+        const timeLeft = slideDurationMs - (elapsed % slideDurationMs);
+        if (timeLeft < fadeMs && idx < images.length - 1) {
+          const nextAlpha = 1 - timeLeft / fadeMs;
+          ctx.globalAlpha = Math.max(0, Math.min(1, nextAlpha));
+          ctx.drawImage(images[idx + 1], 0, 0, W, H);
+          ctx.globalAlpha = 1;
+        }
+
+        if (overlay) {
+          const sec = (elapsed / 1000).toFixed(1);
+          overlay.textContent = recordAndDownload
+            ? `🔴 กำลังเรนเดอร์คลิป 9:16... ${sec}s / ${(totalDurationMs / 1000).toFixed(0)}s`
+            : `▶️ พรีวิวคลิป 9:16 (${idx + 1}/${images.length}) • ${sec}s`;
+        }
+        requestAnimationFrame(drawFrame);
+      }
+      requestAnimationFrame(drawFrame);
+    });
+
+    if (recorder) {
+      await new Promise((resolve) => {
+        recorder.onstop = resolve;
+        recorder.stop();
+      });
+      const blob = new Blob(chunks, { type: chosenMime });
+      const blobUrl = URL.createObjectURL(blob);
+      const ext = chosenMime.includes("mp4") ? "mp4" : "webm";
+      const fileName = `kpn-reels-9x16-${Date.now()}.${ext}`;
+
+      if (dlLink) {
+        dlLink.href = blobUrl;
+        dlLink.download = fileName;
+        dlLink.classList.remove("hidden");
+      }
+      const a = document.createElement("a");
+      a.href = blobUrl;
+      a.download = fileName;
+      a.click();
+      if (overlay) overlay.textContent = `✅ เรนเดอร์เสร็จแล้ว! ดาวน์โหลดไฟล์ ${fileName} เรียบร้อย`;
+      showToast("✅ เรนเดอร์คลิปแนวตั้ง 9:16 (12 วิ) เสร็จสมบูรณ์! นำไปลง TikTok / FB Reels / IG Reels ได้เลย!");
+    } else if (overlay) {
+      overlay.textContent = "✅ จบพรีวิว 12 วิ — กด '🎬 เรนเดอร์ & ดาวน์โหลดคลิป' ได้เลย";
+    }
+  } catch (err) {
+    if (overlay) overlay.textContent = "❌ " + err.message;
+    showToast("❌ " + err.message);
+  } finally {
+    reelsAnimRunning = false;
+    if (playBtn) playBtn.disabled = false;
+    if (expBtn) expBtn.disabled = false;
+  }
+}
+
+// ==========================================
+// 🤖 24/7 GEMINI LINE AI SALES CLOSER
+// ==========================================
+async function handleToggleLineAiCloser(enabled) {
+  try {
+    const res = await fetch("/api/line/ai-closer/toggle", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ enabled: Boolean(enabled) })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "อัปเดตไม่สำเร็จ");
+    if (data.settings) appState.settings = data.settings;
+    showToast(enabled ? "✅ เปิด AI พนักงานขายตอบลูกค้า LINE OA 24 ชม. แล้ว!" : "⏸️ ปิด AI ตอบลูกค้า LINE OA ชั่วคราวแล้ว");
+  } catch (err) {
+    showToast("❌ " + err.message);
+  }
+}
+
+async function handleTestLineAiCloser() {
+  const input = document.getElementById("lineCloserTestInput");
+  const out = document.getElementById("lineCloserTestResult");
+  const btn = document.getElementById("btnTestLineCloser");
+  const msg = (input?.value || "").trim() || "อยากสร้างบ้านงบ 1 ล้านที่ลำพูน กู้ธนาคารได้ไหม เบอร์ 089-123-4567";
+
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "⏳ AI กำลังตอบลูกค้า...";
+  }
+  if (out) {
+    out.style.display = "block";
+    out.textContent = "🤖 AI น้องเอมี่ (Gemini 3.5 Flash) กำลังวิเคราะห์คำถามลูกค้า...";
+  }
+  try {
+    const res = await fetch("/api/line/ai-closer/test", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: msg, sessionId: "web_sim_test" })
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) throw new Error(data.error || "ทดสอบไม่สำเร็จ");
+    if (out) {
+      const badges = [
+        `🧠 สมองที่ใช้: ${data.model || data.provider}`,
+        `📁 เพจที่ตรงคำถาม: ${data.matchedBrand?.brandName || "-"}`,
+        data.extractedPhone ? `📞 ดักเบอร์โทรได้อัตโนมัติ: ${data.extractedPhone} (บันทึกลง CRM ทันที!)` : "",
+        data.isHotLead ? `🔥 สถานะ: ลูกค้าสนใจสูง (Hot Lead)` : ""
+      ]
+        .filter(Boolean)
+        .join("  |  ");
+      out.innerHTML = `<div style="font-size:11.5px; color:#6ee7b7; margin-bottom:8px; padding-bottom:6px; border-bottom:1px solid rgba(255,255,255,0.1);">${escapeHtml(badges)}</div><div>${escapeHtml(data.replyText)}</div>`;
+    }
+  } catch (err) {
+    if (out) out.textContent = "❌ " + err.message;
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "🧪 ทดสอบคุยกับ AI น้องเอมี่";
     }
   }
 }

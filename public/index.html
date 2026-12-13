@@ -655,8 +655,8 @@
               <button type="button" id="btnScanFbComments" class="btn-primary btn-sm" style="background:linear-gradient(135deg,#3b82f6,#2563eb); border:none;" onclick="handleScanFacebookComments(false)">
                 💬 สแกนคอมเมนต์หาลูกค้าสนใจ
               </button>
-              <button type="button" class="btn-secondary btn-sm" onclick="handleScanFacebookComments(true)">
-                ⚡ สแกน + ตอบคอมเมนต์อัตโนมัติ
+              <button type="button" class="btn-secondary btn-sm" style="border-color:rgba(99,102,241,0.55); color:#c7d2fe;" onclick="handleScanFacebookComments(true)">
+                ⚡ สแกน + ตอบคอมเมนต์ + ทัก Inbox (DM) อัตโนมัติ
               </button>
               <button type="button" class="btn-secondary btn-sm" style="border-color:rgba(16,185,129,0.5); color:#6ee7b7;" onclick="handleSendCrmFollowUpToLine()">
                 🔔 ส่งเตือนตามลูกค้าเข้า LINE
@@ -706,11 +706,30 @@
           </div>
         </div>
 
-        <!-- 5. Real AI Brain (Google Gemini Free Tier Card) -->
+        <!-- 5. 24/7 AI Sales Closer Chatbot (LINE OA + Gemini 3.5 Flash) -->
+        <div class="card" style="margin-bottom:16px; border:1px solid rgba(16,185,129,0.45); background:linear-gradient(135deg, rgba(6,78,59,0.22), rgba(15,23,42,0.94));">
+          <div class="card-header" style="margin-bottom:10px; flex-wrap:wrap; gap:10px;">
+            <div>
+              <h3 style="margin:0 0 3px; font-size:16px; color:#6ee7b7;">🤖 5. AI พนักงานขายปิดการขาย LINE OA 24 ชม. (ฟรี 0 โควตา Reply API!)</h3>
+              <small style="color:#94a3b8;">ลูกค้าทัก LINE OA ตอนดึก → Gemini 3.5 Flash ตอบราคา/สินเชื่อ + ส่งลิงก์คำนวณ 30 วิ + ดักเบอร์เข้า CRM อัตโนมัติ!</small>
+            </div>
+            <label style="display:flex; align-items:center; gap:8px; cursor:pointer; background:rgba(16,185,129,0.16); padding:6px 12px; border-radius:999px; border:1px solid rgba(16,185,129,0.45); font-size:12.5px; color:#a7f3d0; font-weight:600;">
+              <input type="checkbox" id="toggleLineAiCloser" checked onchange="handleToggleLineAiCloser(this.checked)" />
+              <span>เปิด AI ตอบลูกค้า 24 ชม.</span>
+            </label>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+            <input type="text" id="lineCloserTestInput" placeholder="ลองพิมพ์เป็นลูกค้า เช่น 'อยากสร้างบ้านงบ 1 ล้านที่ลำพูน กู้ได้ไหม เบอร์ 089-123-4567'" style="flex:1; min-width:240px; padding:9px 12px; border-radius:9px; background:#0f172a; border:1px solid rgba(255,255,255,0.16); color:#f8fafc; font-size:13px;" onkeydown="if(event.key==='Enter'){event.preventDefault();handleTestLineAiCloser();}" />
+            <button type="button" id="btnTestLineCloser" class="btn-primary btn-sm" style="background:linear-gradient(135deg,#10b981,#059669); border:none; border-radius:9px;" onclick="handleTestLineAiCloser()">🧪 ทดสอบคุยกับ AI น้องเอมี่</button>
+          </div>
+          <div id="lineCloserTestResult" style="display:none; background:rgba(15,23,42,0.85); border:1px solid rgba(16,185,129,0.35); border-radius:10px; padding:12px; font-size:13px; color:#e2e8f0; white-space:pre-wrap; line-height:1.6;"></div>
+        </div>
+
+        <!-- 6. Real AI Brain (Google Gemini Free Tier Card) -->
         <div class="card" style="border:1px solid rgba(168,85,247,0.35); background:rgba(88,28,135,0.12);">
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
             <div>
-              <h3 style="margin:0 0 4px; font-size:15.5px; color:#d8b4fe;">🧠 5. เชื่อมสมอง AI จริง (Google Gemini ฟรี!) — คิดแคปชันสดใหม่ไม่ซ้ำทั้งปี</h3>
+              <h3 style="margin:0 0 4px; font-size:15.5px; color:#d8b4fe;">🧠 6. เชื่อมสมอง AI จริง (Google Gemini ฟรี!) — คิดแคปชันสดใหม่ไม่ซ้ำทั้งปี</h3>
               <p id="growthGeminiStatusText" style="margin:0; font-size:13px; color:#cbd5e1;">ตรวจสอบสถานะ API...</p>
             </div>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
@@ -837,15 +856,20 @@
 
             <!-- Real Photo Library + AI Image Generator -->
             <div class="card" style="border:1px solid rgba(16,185,129,0.35);">
-              <div class="card-header" style="margin-bottom:10px;">
+              <div class="card-header" style="margin-bottom:10px; flex-wrap:wrap; gap:8px;">
                 <div>
                   <h3 style="margin:0; font-size:15.5px; color:#6ee7b7;">📸 คลังรูปผลงานจริง / รูปสินค้าจริงของเพจนี้</h3>
-                  <small style="color:#94a3b8;">อัปโหลดรูปงานจริงของร้านคุณ เพื่อให้ AI หยิบไปแต่งโปสเตอร์ (คลิกรูปเพื่อลองใส่ในโปสเตอร์)</small>
+                  <small style="color:#94a3b8;">ดูดรูปหน้างานจริงจากเพจ FB หรืออัปโหลดเอง เพื่อให้ AI หยิบไปแต่งโปสเตอร์ &amp; คลิป Reels</small>
                 </div>
-                <label class="btn-primary btn-sm" style="cursor:pointer; margin:0; border-radius:8px;">
-                  + อัปโหลดรูปจริง
-                  <input type="file" accept="image/*" multiple style="display:none;" onchange="handleUploadRealPhotos(event)" />
-                </label>
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                  <button type="button" id="btnSyncFbPhotos" class="btn-secondary btn-sm" style="border-color:rgba(59,130,246,0.6); color:#93c5fd; border-radius:8px;" onclick="handleSyncFbRealPhotos()">
+                    📘 ดูดรูปจริง + โลโก้จากเพจ FB
+                  </button>
+                  <label class="btn-primary btn-sm" style="cursor:pointer; margin:0; border-radius:8px;">
+                    + อัปโหลดรูปจริง
+                    <input type="file" accept="image/*" multiple style="display:none;" onchange="handleUploadRealPhotos(event)" />
+                  </label>
+                </div>
               </div>
 
               <div id="studioRealPhotosGrid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(96px, 1fr)); gap:8px; margin-bottom:12px;">
@@ -859,6 +883,40 @@
                   <input type="text" id="studioAiBgPrompt" placeholder="เช่น Modern white Thai house Chiang Mai garden morning sunlight" style="flex:1; padding:8px 10px; border-radius:8px; background:#0f172a; border:1px solid rgba(255,255,255,0.16); color:#f8fafc; font-size:12.5px;" />
                   <button type="button" id="btnGenAiBg" class="btn-primary btn-sm" style="background:linear-gradient(135deg,#8b5cf6,#6366f1); border:none; white-space:nowrap;" onclick="handleGenerateFreshAiBackground()">✨ เจนภาพ AI</button>
                 </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 🎬 AI Reels & TikTok 9:16 Vertical Video Studio -->
+        <div class="card" style="margin-top:18px; border:1px solid rgba(236,72,153,0.45); background:linear-gradient(135deg, rgba(15,23,42,0.96), rgba(88,28,135,0.2));">
+          <div class="card-header" style="margin-bottom:14px; flex-wrap:wrap; gap:10px;">
+            <div>
+              <h3 style="margin:0; font-size:16.5px; color:#f9a8d4;">🎬 AI Reels &amp; TikTok Video Studio (คลิปแนวตั้ง 9:16 เปิดการมองเห็น 4–8 เท่า!)</h3>
+              <small style="color:#94a3b8;">สร้างชุดสไลด์ 9:16 ระดับเอเจนซี่ 4 เฟรม (Hook → ผลงานจริง → จุดเด่น → CTA) พร้อมเรนเดอร์เป็นวิดีโอเคลื่อนไหว Ken Burns 30fps!</small>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button type="button" class="btn-secondary btn-sm" onclick="refreshReelsStudioSlides()">🔄 รีเฟรช 4 สไลด์ 9:16</button>
+              <button type="button" id="btnPlayReelsPreview" class="btn-primary btn-sm" style="background:linear-gradient(135deg,#ec4899,#8b5cf6); border:none;" onclick="handlePlayReelsPreview(false)">▶️ เล่นพรีวิวคลิป 9:16</button>
+              <button type="button" id="btnExportReelsVideo" class="btn-primary btn-sm" style="background:linear-gradient(135deg,#10b981,#0ea5e9); border:none;" onclick="handlePlayReelsPreview(true)">🎬 เรนเดอร์ &amp; ดาวน์โหลดคลิป (12 วิ)</button>
+            </div>
+          </div>
+
+          <div style="display:grid; grid-template-columns:minmax(220px, 270px) 1fr; gap:18px; align-items:start;">
+            <!-- Phone Reels Player Canvas -->
+            <div style="display:flex; flex-direction:column; align-items:center; gap:8px;">
+              <div style="width:100%; max-width:260px; aspect-ratio:9/16; border-radius:22px; overflow:hidden; border:3px solid rgba(236,72,153,0.55); background:#060b18; box-shadow:0 16px 40px rgba(0,0,0,0.6); position:relative;">
+                <canvas id="reelsMotionCanvas" width="720" height="1280" style="width:100%; height:100%; display:block; object-fit:cover;"></canvas>
+                <div id="reelsStatusOverlay" style="position:absolute; bottom:10px; left:10px; right:10px; text-align:center; background:rgba(6,11,24,0.78); color:#fde68a; font-size:11.5px; padding:5px 8px; border-radius:8px; pointer-events:none;">กด "▶️ เล่นพรีวิวคลิป" หรือ "🎬 ดาวน์โหลดคลิป"</div>
+              </div>
+              <a id="reelsDownloadVideoLink" class="btn-primary btn-sm hidden" style="width:100%; max-width:260px; text-align:center; text-decoration:none; background:linear-gradient(135deg,#f59e0b,#d97706); border:none; border-radius:10px;">⬇️ บันทึกไฟล์วิดีโอ Reels/TikTok</a>
+            </div>
+
+            <!-- 4 Live Vertical Slides Grid -->
+            <div>
+              <div style="font-size:12.5px; color:#cbd5e1; margin-bottom:8px; font-weight:600;">📱 สตอรี่บอร์ด 4 เฟรมแนวตั้ง 1080×1920 (ส่งลง TikTok Photo Carousel &amp; IG อัตโนมัติ):</div>
+              <div id="reelsSlidesGrid" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(145px, 1fr)); gap:10px;">
+                <!-- Rendered by JS -->
               </div>
             </div>
           </div>

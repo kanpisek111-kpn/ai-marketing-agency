@@ -34,6 +34,17 @@ const {
   renderBrandPosterJpeg,
   clearPosterCache
 } = require("./src/posterDesigner");
+const { syncRealPhotosIntoBrandKit } = require("./src/fbPhotoSync");
+const {
+  buildReelsStoryboard,
+  renderReelsSlideBuffer,
+  clearReelsCache
+} = require("./src/reelsStudio");
+const {
+  generateLineAiCloserReply,
+  replyLineMessage,
+  fetchLineUserDisplayName
+} = require("./src/lineSalesCloser");
 const {
   getLeadMagnetUrl,
   getSalesCloserKit,
@@ -990,12 +1001,143 @@ const server = http.createServer(async (req, res) => {
 
       saveDB(db);
       clearPosterCache();
+      clearReelsCache();
       broadcastEvent("brands_updated", { brandProfiles: db.brandProfiles });
 
       return sendJSON(res, 200, {
         ok: true,
         brandKit: brand.brandKit,
         brandProfiles: db.brandProfiles
+      });
+    }
+
+    // 0.42 ดูดรูปผลงานหน้างานจริง + โลโก้เพจจาก Facebook Graph API อัตโนมัติเข้า Brand Kit!
+    if (pathname === "/api/brands/sync-fb-photos" && req.method === "POST") {
+      const body = await parseBody(req);
+      const syncAll = Boolean(body.all);
+      const targets = syncAll
+        ? (db.brandProfiles || [])
+        : [
+            (db.brandProfiles || []).find((b) => b.id === (body.brandId || db.settings.activeBrandId)) ||
+              db.brandProfiles[0]
+          ].filter(Boolean);
+
+      const results = [];
+      for (const b of targets) {
+        const resSync = await syncRealPhotosIntoBrandKit(b, { forceRefresh: true, maxPhotos: 8 });
+        results.push({ brandId: b.id, brandName: b.brandName, ...resSync });
+      }
+      saveDB(db);
+      clearPosterCache();
+      clearReelsCache();
+      broadcastEvent("brands_updated", { brandProfiles: db.brandProfiles });
+
+      return sendJSON(res, 200, {
+        ok: true,
+        results,
+        brandKit: targets[0] ? getDefaultBrandKit(targets[0]) : null,
+        brandProfiles: db.brandProfiles
+      });
+    }
+
+    // 0.43 AI Reels & TikTok 9:16 Storyboard Metadata (4 เฟรม 1080x1920)
+    if (pathname === "/api/reels/storyboard" && req.method === "GET") {
+      const brandId = parsedUrl.searchParams.get("brandId") || db.settings.activeBrandId;
+      const headline = parsedUrl.searchParams.get("headline") || "";
+      const brand =
+        (db.brandProfiles || []).find((b) => b.id === brandId) ||
+        db.brandProfiles[0] ||
+        {};
+      const storyboard = buildReelsStoryboard(brand, null, headline);
+      const qs = new URLSearchParams({ brandId: brand.id || "" });
+      if (headline) qs.set("headline", headline);
+      storyboard.slides = storyboard.slides.map((s) => ({
+        ...s,
+        pngUrl: `/api/reels/preview/${s.index}.png?${qs.toString()}`,
+        jpgUrl: `/api/reels/preview/${s.index}.jpg?${qs.toString()}`
+      }));
+      return sendJSON(res, 200, { ok: true, storyboard });
+    }
+
+    // 0.44 เรนเดอร์สไลด์แนวตั้ง 9:16 (1080x1920) แบบสดสำหรับ AI Reels & TikTok Video Studio
+    if (pathname.startsWith("/api/reels/preview/") && req.method === "GET") {
+      const m = pathname.match(/^\/api\/reels\/preview\/(\d+)\.(png|jpg|jpeg)$/i);
+      if (!m) return sendJSON(res, 404, { error: "Invalid slide index" });
+      const slideIdx = parseInt(m[1], 10);
+      const fmt = m[2].toLowerCase() === "png" ? "png" : "jpg";
+      const brandId = parsedUrl.searchParams.get("brandId") || db.settings.activeBrandId;
+      const headline = parsedUrl.searchParams.get("headline") || "";
+      const brand =
+        (db.brandProfiles || []).find((b) => b.id === brandId) ||
+        db.brandProfiles[0] ||
+        {};
+      const buf = await renderReelsSlideBuffer({
+        brandProfile: brand,
+        slideIndex: slideIdx,
+        overrideHeadline: headline,
+        format: fmt
+      });
+      res.writeHead(200, {
+        "Content-Type": fmt === "png" ? "image/png" : "image/jpeg",
+        "Cache-Control": "no-store",
+        "Access-Control-Allow-Origin": "*"
+      });
+      return res.end(buf);
+    }
+
+    // 0.445 สไลด์แนวตั้ง 9:16 ของแคมเปญจริง (สำหรับ TikTok 4-Slide Carousel / IG Carousel)
+    if (pathname.startsWith("/api/reels/") && pathname.includes("/slide/") && req.method === "GET") {
+      const m = pathname.match(/^\/api\/reels\/([^/]+)\/slide\/(\d+)\.(png|jpg|jpeg)$/i);
+      if (!m) return sendJSON(res, 404, { error: "Invalid campaign slide URL" });
+      const campaignId = decodeURIComponent(m[1]);
+      const slideIdx = parseInt(m[2], 10);
+      const fmt = m[3].toLowerCase() === "png" ? "png" : "jpg";
+      const campaign = (db.campaigns || []).find((c) => c.id === campaignId) || null;
+      const brand =
+        (db.brandProfiles || []).find((b) => b.id === (campaign?.brandId || db.settings.activeBrandId)) ||
+        db.brandProfiles[0] ||
+        {};
+      const buf = await renderReelsSlideBuffer({
+        brandProfile: brand,
+        campaign,
+        slideIndex: slideIdx,
+        format: fmt,
+        cacheKey: campaign ? `reel_${campaign.id}` : null
+      });
+      res.writeHead(200, {
+        "Content-Type": fmt === "png" ? "image/png" : "image/jpeg",
+        "Cache-Control": "public, max-age=3600",
+        "Access-Control-Allow-Origin": "*"
+      });
+      return res.end(buf);
+    }
+
+    // 0.448 ทดสอบคุยกับ AI พนักงานขาย LINE OA 24 ชม. + เปิด/ปิดโหมด AI Closer
+    if (pathname === "/api/line/ai-closer/test" && req.method === "POST") {
+      const body = await parseBody(req);
+      const userText = String(body.message || "").trim();
+      if (!userText) return sendJSON(res, 400, { error: "กรุณาพิมพ์ข้อความจำลองลูกค้า" });
+      const resAi = await generateLineAiCloserReply({
+        userId: body.sessionId || "dashboard_tester",
+        userText,
+        settings: db.settings,
+        brandProfiles: db.brandProfiles || [],
+        baseUrl: getPublicServerBaseUrl(req)
+      });
+      return sendJSON(res, 200, { ok: true, ...resAi });
+    }
+
+    if (pathname === "/api/line/ai-closer/toggle" && req.method === "POST") {
+      const body = await parseBody(req);
+      if (!db.settings.line) db.settings.line = {};
+      db.settings.line.aiSalesCloserEnabled = body.enabled !== undefined
+        ? Boolean(body.enabled)
+        : db.settings.line.aiSalesCloserEnabled === false;
+      saveDB(db);
+      return sendJSON(res, 200, {
+        ok: true,
+        aiSalesCloserEnabled: db.settings.line.aiSalesCloserEnabled !== false,
+        settings: db.settings
       });
     }
 
@@ -2509,45 +2651,133 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    // 9. LINE Webhook Endpoint (รองรับการพิมพ์ "สถานะ" หรือ "เช็คงาน" ใน LINE OA เพื่อดูความคืบหน้า)
+    // 9. LINE Webhook Endpoint (รองรับคำสั่งเจ้าของ "ยืนยัน/สถานะ" + AI พนักงานขายปิดการขาย 24 ชม. ด้วย Gemini 3.5 Flash!)
     if (pathname === "/api/line/webhook" && req.method === "POST") {
       const body = await parseBody(req);
       const events = body.events || [];
+      const lineToken = (db.settings.line?.channelAccessToken || "").trim();
+      const baseUrl = getPublicServerBaseUrl(req);
+      const aiCloserEnabled = db.settings.line?.aiSalesCloserEnabled !== false;
+
       for (const ev of events) {
+        if (ev.type !== "message" || ev.message?.type !== "text") continue;
         const sourceId = ev.source?.groupId || ev.source?.roomId || ev.source?.userId || "";
-        if (sourceId && !db.settings.line.targetId) {
-          db.settings.line.targetId = sourceId;
-        }
+        const replyToken = ev.replyToken || "";
         const userText = (ev.message?.text || "").trim();
+        if (!userText) continue;
+
         db.lineLogs.unshift({
           id: randomUUID(),
           campaignId: null,
           campaignTitle: "LINE Webhook Event",
           timestamp: new Date().toISOString(),
           status: "webhook",
-          details: `ได้รับข้อความจาก LINE (${sourceId}): "${userText}"`,
-          preview: userText || JSON.stringify(ev.source)
+          details: `ได้รับข้อความจาก LINE (${sourceId.slice(0, 10)}): "${userText}"`,
+          preview: userText
         });
 
-        // หากผู้ใช้พิมพ์ถามสถานะใน LINE ให้ส่งความคืบหน้าของแคมเปญล่าสุดกลับไปทันที
-        if (userText.includes("ยืนยัน") || userText.includes("อนุมัติ") || userText.toLowerCase().includes("approve")) {
+        // 1) คำสั่งเจ้าของเพจ: ยืนยัน / อนุมัติโพสต์
+        if (/^(ยืนยัน|อนุมัติ|approve|โพสต์เลย)/i.test(userText)) {
           const pendingCampaign = db.campaigns.find((c) => c.status === "awaiting_approval") || db.campaigns[0];
           if (pendingCampaign) {
             pendingCampaign.approvalStatus = "approved";
             pendingCampaign.status = "posting";
             saveDB(db);
             broadcastEvent("campaign_updated", { campaign: pendingCampaign });
+            if (replyToken && lineToken) {
+              await replyLineMessage({
+                channelAccessToken: lineToken,
+                replyToken,
+                messages: `✅ รับคำสั่งอนุมัติแล้วครับ! กำลังปล่อยโพสต์ "${pendingCampaign.projectName}" ขึ้นเพจจริงทันทีครับ 🚀`
+              });
+            }
             executeSequentialPlatformPosting(pendingCampaign.id, null);
           }
+          continue;
         }
-        if (userText.includes("สถานะ") || userText.includes("เช็คงาน") || userText.toLowerCase().includes("status")) {
+
+        // 2) คำสั่งเจ้าของเพจ: เช็กสถานะระบบ / งานล่าสุด
+        if (/^(สถานะ|เช็คงาน|เช็กงาน|status)/i.test(userText)) {
           const latestCampaign = db.campaigns[0];
-          if (latestCampaign) {
-            const statusText = formatLiveStatusCheckLineMessage(latestCampaign, latestCampaign.projectName);
+          const statusText = latestCampaign
+            ? formatLiveStatusCheckLineMessage(latestCampaign, latestCampaign.projectName)
+            : formatMultiProjectStatusMessage({ db, serverBaseUrl: baseUrl });
+          if (replyToken && lineToken) {
+            await replyLineMessage({ channelAccessToken: lineToken, replyToken, messages: statusText });
+          } else {
             await sendLineReport({
               lineConfig: { ...db.settings.line, targetId: sourceId, sendMode: sourceId ? "push" : "broadcast" },
               messageText: statusText
             });
+          }
+          continue;
+        }
+
+        // 3) AI พนักงานขายปิดการขาย 24 ชม. (ตอบลูกค้าผ่าน LINE Reply API ฟรี 100% ไม่กินโควตา + เก็บ Lead เข้า CRM อัตโนมัติ!)
+        if (aiCloserEnabled && replyToken && lineToken) {
+          try {
+            const aiRes = await generateLineAiCloserReply({
+              userId: sourceId || "line_guest",
+              userText,
+              settings: db.settings,
+              brandProfiles: db.brandProfiles || [],
+              baseUrl
+            });
+
+            await replyLineMessage({
+              channelAccessToken: lineToken,
+              replyToken,
+              messages: aiRes.replyText
+            });
+
+            db.lineLogs.unshift({
+              id: randomUUID(),
+              campaignId: null,
+              brandId: aiRes.matchedBrand?.id || db.settings.activeBrandId,
+              campaignTitle: `🤖 AI เซลล์ตอบลูกค้า LINE (${aiRes.model})`,
+              timestamp: new Date().toISOString(),
+              status: "sent",
+              details: `ตอบผ่าน Reply API ฟรี 0 โควตา | ลูกค้า: "${userText.slice(0, 60)}"`,
+              preview: aiRes.replyText
+            });
+
+            // หากลูกค้าทิ้งเบอร์โทร หรือมีสัญญาณอยากซื้อสูง -> บันทึกลง CRM อัตโนมัติ!
+            if (aiRes.isHotLead) {
+              if (!db.leads) db.leads = [];
+              const displayName = await fetchLineUserDisplayName({
+                channelAccessToken: lineToken,
+                userId: ev.source?.userId || ""
+              });
+              const existingLead = db.leads.find(
+                (l) => l.lineUserId && l.lineUserId === ev.source?.userId && Date.now() - new Date(l.createdAt).getTime() < 24 * 60 * 60 * 1000
+              );
+              if (existingLead) {
+                if (aiRes.extractedPhone) existingLead.contact = aiRes.extractedPhone;
+                existingLead.note = `${existingLead.note} | ล่าสุด: "${userText.slice(0, 80)}"`;
+                existingLead.updatedAt = new Date().toISOString();
+              } else {
+                const newLead = {
+                  id: randomUUID(),
+                  lineUserId: ev.source?.userId || "",
+                  brandId: aiRes.matchedBrand?.id || db.settings.activeBrandId,
+                  brandName: aiRes.matchedBrand?.brandName || "LINE OA",
+                  name: displayName || "ลูกค้าทัก LINE OA",
+                  contact: aiRes.extractedPhone || `LINE (${displayName || sourceId.slice(0, 8)})`,
+                  estimateSummary: `ทักแชท LINE: "${userText.slice(0, 140)}"`,
+                  note: aiRes.extractedPhone
+                    ? `🔥 ลูกค้าทิ้งเบอร์ ${aiRes.extractedPhone} ให้ AI ตอบรับเบื้องต้นแล้ว รีบโทรปิดดีล!`
+                    : `🤖 AI น้องเอมี่ตอบคำถามและส่งลิงก์ประเมินราคาให้แล้ว`,
+                  source: "line_ai_closer",
+                  status: "new",
+                  createdAt: new Date().toISOString(),
+                  updatedAt: new Date().toISOString()
+                };
+                db.leads.unshift(newLead);
+                broadcastEvent("leads_updated", { leads: db.leads });
+              }
+            }
+          } catch (aiErr) {
+            console.error("[LINE AI Sales Closer] Error:", aiErr.message);
           }
         }
       }
@@ -2670,6 +2900,20 @@ async function hydrateFacebookTokensFromEnv() {
     if (updated > 0) {
       saveDB(db);
       console.log(`🔑 [FB_MASTER_TOKEN] Hydrated Never-Expiring Page Tokens for ${updated} pages.`);
+      // ดูดรูปหน้างานจริง + โลโก้เพจจาก Facebook มาใส่ Brand Kit อัตโนมัติเพื่อให้โปสเตอร์ & Reels ใช้รูปจริงทันที!
+      let syncedBrands = 0;
+      for (const b of db.brandProfiles || []) {
+        if (b.fbPageId && b.fbPageAccessToken) {
+          const sr = await syncRealPhotosIntoBrandKit(b, { forceRefresh: false, maxPhotos: 8 });
+          if (sr.ok && !sr.cached && sr.addedPhotos > 0) syncedBrands++;
+        }
+      }
+      if (syncedBrands > 0) {
+        saveDB(db);
+        clearPosterCache();
+        clearReelsCache();
+        console.log(`📸 [FBPhotoSync] Auto-pulled real Facebook page photos & logos for ${syncedBrands} pages.`);
+      }
     }
   } catch (err) {
     console.warn("[FB_MASTER_TOKEN] Hydration error:", err.message);

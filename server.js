@@ -38,6 +38,7 @@ const { syncRealPhotosIntoBrandKit } = require("./src/fbPhotoSync");
 const {
   buildReelsStoryboard,
   renderReelsSlideBuffer,
+  renderReelsRawPhotoBuffer,
   clearReelsCache
 } = require("./src/reelsStudio");
 const {
@@ -1051,14 +1052,68 @@ const server = http.createServer(async (req, res) => {
         db.brandProfiles[0] ||
         {};
       const storyboard = buildReelsStoryboard(brand, null, headline, seed);
+      const kit = getDefaultBrandKit(brand);
       const qs = new URLSearchParams({ brandId: brand.id || "", photoMode, seed: String(seed) });
       if (headline) qs.set("headline", headline);
+      storyboard.primaryColor = kit.primaryColor || "#0b132b";
+      storyboard.accentColor = kit.accentColor || "#d4af37";
+      storyboard.logoUrl = kit.logoUrl ? `/api/reels/logo.png?brandId=${encodeURIComponent(brand.id || "")}` : "";
       storyboard.slides = storyboard.slides.map((s) => ({
         ...s,
         pngUrl: `/api/reels/preview/${s.index}.png?${qs.toString()}`,
-        jpgUrl: `/api/reels/preview/${s.index}.jpg?${qs.toString()}`
+        jpgUrl: `/api/reels/preview/${s.index}.jpg?${qs.toString()}`,
+        rawPhotoUrl: `/api/reels/raw-photo/${s.index}.jpg?${qs.toString()}`
       }));
       return sendJSON(res, 200, { ok: true, storyboard });
+    }
+
+    // 0.435 ภาพพื้นหลังคลีนๆ (ไม่มีตัวหนังสือ) สำหรับ Kinetic Motion Reels Pro (แยกภาพเคลื่อนไหวกับตัวหนังสือเด้ง!)
+    if (pathname.startsWith("/api/reels/raw-photo/") && req.method === "GET") {
+      const m = pathname.match(/^\/api\/reels\/raw-photo\/(\d+)\.(jpg|jpeg|png)$/i);
+      if (!m) return sendJSON(res, 404, { error: "Invalid slide index" });
+      const slideIdx = parseInt(m[1], 10);
+      const brandId = parsedUrl.searchParams.get("brandId") || db.settings.activeBrandId;
+      const photoMode = parsedUrl.searchParams.get("photoMode") || "clean_8k";
+      const seed = parseInt(parsedUrl.searchParams.get("seed") || "0", 10) || 0;
+      const photoOffset = parseInt(parsedUrl.searchParams.get("photoOffset") || "0", 10) || 0;
+      const brand = (db.brandProfiles || []).find((b) => b.id === brandId) || db.brandProfiles[0] || {};
+      const out = await renderReelsRawPhotoBuffer({ brandProfile: brand, slideIndex: slideIdx, photoMode, seed, photoOffset });
+      res.writeHead(200, {
+        "Content-Type": out.mime || "image/jpeg",
+        "Cache-Control": "public, max-age=300",
+        "Access-Control-Allow-Origin": "*"
+      });
+      return res.end(out.buffer);
+    }
+
+    // 0.436 พร็อกซีโลโก้เพจ (Same-Origin สำหรับวาดลง Canvas Kinetic Reels ไม่ติด CORS!)
+    if (pathname === "/api/reels/logo.png" && req.method === "GET") {
+      const brandId = parsedUrl.searchParams.get("brandId") || db.settings.activeBrandId;
+      const brand = (db.brandProfiles || []).find((b) => b.id === brandId) || db.brandProfiles[0] || {};
+      const logoUrl = brand.brandKit?.logoUrl || "";
+      if (!logoUrl) {
+        res.writeHead(404);
+        return res.end();
+      }
+      if (logoUrl.startsWith("data:image/")) {
+        const comma = logoUrl.indexOf(",");
+        const mime = (logoUrl.match(/^data:([^;]+);/) || [])[1] || "image/png";
+        res.writeHead(200, { "Content-Type": mime, "Cache-Control": "public, max-age=600" });
+        return res.end(Buffer.from(logoUrl.slice(comma + 1), "base64"));
+      }
+      try {
+        const lr = await fetch(logoUrl, { headers: { "User-Agent": "Mozilla/5.0" } });
+        if (lr.ok) {
+          const buf = Buffer.from(await lr.arrayBuffer());
+          res.writeHead(200, {
+            "Content-Type": lr.headers.get("content-type") || "image/jpeg",
+            "Cache-Control": "public, max-age=600"
+          });
+          return res.end(buf);
+        }
+      } catch (e) {}
+      res.writeHead(404);
+      return res.end();
     }
 
     // 0.44 เรนเดอร์สไลด์แนวตั้ง 9:16 (1080x1920) แบบสดสำหรับ AI Reels & TikTok Video Studio
@@ -1149,7 +1204,7 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    // 0.45 เจนภาพพื้นหลัง AI สดใหม่ให้ตรงหัวข้อ (รองรับ Gemini Imagen / Pollinations ฟรี) แล้วเพิ่มเข้าคลังภาพของเพจ
+    // 0.45 เจนภาพพื้นหลัง AI สดใหม่ระดับนิตยสาร 8K (ลอง Google Imagen 3/4 ด้วย Gemini Key ก่อน -> fallback Pollinations Flux HD)
     if (pathname === "/api/posters/generate-ai-bg" && req.method === "POST") {
       const body = await parseBody(req);
       const brand =
@@ -1157,35 +1212,86 @@ const server = http.createServer(async (req, res) => {
         db.brandProfiles[0];
       if (!brand) return sendJSON(res, 404, { error: "ไม่พบโปรเจกต์เพจนี้" });
 
-      const promptText = String(body.prompt || "").trim() || `High-end commercial advertising photography for ${brand.brandName}, 8k photorealistic, warm lighting, no text, no watermark`;
-      const seed = Math.floor(Math.random() * 999999);
-      const pollinationsUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(promptText + ", photorealistic 8k commercial photography, no text, no watermark")}?width=1200&height=900&nologo=true&seed=${seed}`;
+      const aspectRatio = body.aspectRatio === "9:16" ? "9:16" : "1:1";
+      const promptText =
+        String(body.prompt || "").trim() ||
+        `Architectural Digest editorial commercial photography for ${brand.brandName}, luxury warm natural daylight, ultra photorealistic 8k, shot on Hasselblad, clean interior composition, no text, no watermark, no letters`;
 
-      let savedPhotoData = pollinationsUrl;
-      try {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 25000);
-        const imgRes = await fetch(pollinationsUrl, { signal: controller.signal });
-        clearTimeout(timer);
-        if (imgRes.ok) {
-          const buf = Buffer.from(await imgRes.arrayBuffer());
-          if (buf.length > 5000) {
-            const ct = (imgRes.headers.get("content-type") || "image/jpeg").split(";")[0];
-            savedPhotoData = `data:${ct};base64,${buf.toString("base64")}`;
+      let savedPhotoData = "";
+      let generatorUsed = "pollinations";
+      const geminiKey = (db.settings?.apiKeys?.gemini || process.env.GEMINI_API_KEY || "").trim();
+
+      // 1) ลองใช้ Google Imagen (Imagen 4 Fast / Imagen 3) ผ่าน Gemini API Key ก่อน (ภาพระดับถ่ายโฆษณาจริง 8K!)
+      if (geminiKey) {
+        const imagenModels = ["imagen-4.0-fast-generate-001", "imagen-3.0-generate-002"];
+        for (const mName of imagenModels) {
+          try {
+            const ac = new AbortController();
+            const timer = setTimeout(() => ac.abort(), 25000);
+            const imRes = await fetch(
+              `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(mName)}:predict?key=${encodeURIComponent(geminiKey)}`,
+              {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                signal: ac.signal,
+                body: JSON.stringify({
+                  instances: [{ prompt: `${promptText}, ultra photorealistic 8k architectural photography, no text, no watermark` }],
+                  parameters: { sampleCount: 1, aspectRatio }
+                })
+              }
+            );
+            clearTimeout(timer);
+            if (imRes.ok) {
+              const imData = await imRes.json();
+              const b64 = imData?.predictions?.[0]?.bytesBase64Encoded;
+              const mime = imData?.predictions?.[0]?.mimeType || "image/jpeg";
+              if (b64 && b64.length > 5000) {
+                savedPhotoData = `data:${mime};base64,${b64}`;
+                generatorUsed = mName;
+                break;
+              }
+            }
+          } catch (e) {
+            console.warn(`[Google Imagen ${mName}] fallback:`, e.message);
           }
         }
-      } catch (e) {
-        console.warn("[AI BG Gen] Fallback to URL:", e.message);
+      }
+
+      // 2) Fallback: Pollinations Flux HD (ฟรี 100%)
+      if (!savedPhotoData) {
+        const seed = Math.floor(Math.random() * 999999);
+        const w = aspectRatio === "9:16" ? 768 : 1200;
+        const h = aspectRatio === "9:16" ? 1344 : 1200;
+        const pollinationsUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(promptText + ", photorealistic 8k commercial photography, no text, no watermark")}?width=${w}&height=${h}&nologo=true&seed=${seed}`;
+        savedPhotoData = pollinationsUrl;
+        try {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 25000);
+          const imgRes = await fetch(pollinationsUrl, { signal: controller.signal });
+          clearTimeout(timer);
+          if (imgRes.ok) {
+            const buf = Buffer.from(await imgRes.arrayBuffer());
+            if (buf.length > 5000) {
+              const ct = (imgRes.headers.get("content-type") || "image/jpeg").split(";")[0];
+              savedPhotoData = `data:${ct};base64,${buf.toString("base64")}`;
+            }
+          }
+        } catch (e) {
+          console.warn("[AI BG Gen] Fallback to URL:", e.message);
+        }
       }
 
       const kit = getDefaultBrandKit(brand);
-      kit.realPhotos = [savedPhotoData, ...(kit.realPhotos || [])].slice(0, 12);
+      kit.realPhotos = [savedPhotoData, ...(kit.realPhotos || [])].slice(0, 65);
       brand.brandKit = kit;
       saveDB(db);
       clearPosterCache();
+      clearReelsCache();
 
       return sendJSON(res, 200, {
         ok: true,
+        generatorUsed,
+        aspectRatio,
         photoUrl: savedPhotoData,
         brandKit: brand.brandKit,
         brandProfiles: db.brandProfiles

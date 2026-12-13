@@ -343,42 +343,48 @@ function buildReelsSlideSvg({ slide, kit, bgDataUri, logoDataUri }) {
     `;
   } else if (slide.index === 2) {
     const titleLines = wrapThai(slide.title, 18, 2);
-    const subLines = wrapThai(slide.subtitle, 27, 3);
+    const subLines = wrapThai(slide.subtitle, 28, 3);
     const titleSvg = titleLines
-      .map((l, i) => `<text x="86" y="${1335 + i * 82}" font-family="Prompt" font-weight="700" font-size="64" fill="#ffffff">${escapeXml(l)}</text>`)
+      .map((l, i) => `
+        <text x="82" y="${1388 + i * 82 + 3}" font-family="Prompt" font-weight="700" font-size="64" fill="#000000" fill-opacity="0.5">${escapeXml(l)}</text>
+        <text x="80" y="${1388 + i * 82}" font-family="Prompt" font-weight="700" font-size="64" fill="#ffffff">${escapeXml(l)}</text>
+      `)
       .join("\n");
-    const subStartY = 1335 + titleLines.length * 82 + 24;
+    const subStartY = 1388 + titleLines.length * 82 + 24;
     const subSvg = subLines
-      .map((l, i) => `<text x="86" y="${subStartY + i * 50}" font-family="Prompt" font-weight="400" font-size="35" fill="#e2e8f0">${escapeXml(l)}</text>`)
+      .map((l, i) => `<text x="80" y="${subStartY + i * 50}" font-family="Prompt" font-weight="400" font-size="35" fill="#f1f5f9">${escapeXml(l)}</text>`)
       .join("\n");
 
     centerBody = `
-      <rect x="48" y="1190" width="984" height="620" rx="44" fill="rgba(11,19,43,0.88)" stroke="${accent}" stroke-width="3" />
-      <rect x="86" y="1225" width="320" height="48" rx="24" fill="${accent}" />
-      <text x="246" y="1259" text-anchor="middle" font-family="Prompt" font-weight="700" font-size="26" fill="#0b132b">ผลงานจริง • รีวิวจริง</text>
+      <rect x="48" y="1235" width="984" height="575" rx="44" fill="rgba(8,14,30,0.58)" stroke="rgba(255,255,255,0.26)" stroke-width="2" />
+      <rect x="80" y="1272" width="320" height="50" rx="25" fill="${accent}" />
+      <text x="240" y="1307" text-anchor="middle" font-family="Prompt" font-weight="700" font-size="26" fill="#0b132b">ผลงานจริง • รีวิวจริง</text>
       ${titleSvg}
       ${subSvg}
     `;
   } else if (slide.index === 3) {
     const titleLines = wrapThai(slide.title, 19, 2);
     const titleSvg = titleLines
-      .map((l, i) => `<text x="86" y="${1135 + i * 78}" font-family="Prompt" font-weight="700" font-size="60" fill="#ffffff">${escapeXml(l)}</text>`)
+      .map((l, i) => `
+        <text x="82" y="${1195 + i * 76 + 3}" font-family="Prompt" font-weight="700" font-size="58" fill="#000000" fill-opacity="0.5">${escapeXml(l)}</text>
+        <text x="80" y="${1195 + i * 76}" font-family="Prompt" font-weight="700" font-size="58" fill="#ffffff">${escapeXml(l)}</text>
+      `)
       .join("\n");
 
-    const bulletBaseY = 1135 + titleLines.length * 78 + 38;
+    const bulletBaseY = 1195 + titleLines.length * 76 + 34;
     const bulletsSvg = (slide.bullets || [])
       .slice(0, 3)
       .map((b, idx) => {
-        const y = bulletBaseY + idx * 145;
+        const y = bulletBaseY + idx * 140;
         const bLines = wrapThai(b, 26, 2);
         return `
-          <rect x="86" y="${y}" width="908" height="122" rx="26" fill="rgba(255,255,255,0.1)" stroke="rgba(255,255,255,0.18)" stroke-width="2" />
-          <circle cx="144" cy="${y + 61}" r="28" fill="${accent}" />
-          <path d="M${132} ${y + 61} L${141} ${y + 70} L${158} ${y + 52}" fill="none" stroke="#0b132b" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
+          <rect x="64" y="${y}" width="952" height="118" rx="28" fill="rgba(8,14,30,0.62)" stroke="rgba(255,255,255,0.24)" stroke-width="2" />
+          <circle cx="122" cy="${y + 59}" r="26" fill="${accent}" />
+          <path d="M${110} ${y + 59} L${119} ${y + 68} L${136} ${y + 50}" fill="none" stroke="#0b132b" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
           ${bLines
             .map(
               (bl, li) =>
-                `<text x="196" y="${y + (bLines.length === 1 ? 72 : 52 + li * 42)}" font-family="Prompt" font-weight="600" font-size="32" fill="#f8fafc">${escapeXml(bl)}</text>`
+                `<text x="172" y="${y + (bLines.length === 1 ? 70 : 50 + li * 40)}" font-family="Prompt" font-weight="600" font-size="31" fill="#ffffff">${escapeXml(bl)}</text>`
             )
             .join("\n")}
         `;
@@ -386,15 +392,18 @@ function buildReelsSlideSvg({ slide, kit, bgDataUri, logoDataUri }) {
       .join("\n");
 
     centerBody = `
-      <rect x="48" y="990" width="984" height="840" rx="44" fill="rgba(11,19,43,0.9)" stroke="${accent}" stroke-width="3" />
-      <text x="86" y="1055" font-family="Prompt" font-weight="700" font-size="28" fill="${accent}">${escapeXml(stripEmoji(slide.kicker))}</text>
+      <rect x="80" y="1068" width="${Math.min(700, Math.max(300, visualLen(stripEmoji(slide.kicker)) * 22 + 70))}" height="48" rx="24" fill="${accent}" />
+      <text x="115" y="1101" font-family="Prompt" font-weight="700" font-size="25" fill="#0b132b">${escapeXml(stripEmoji(slide.kicker))}</text>
       ${titleSvg}
       ${bulletsSvg}
     `;
   } else {
     const titleLines = wrapThai(slide.title, 16, 3);
     const titleSvg = titleLines
-      .map((l, i) => `<text x="540" y="${1085 + i * 86}" text-anchor="middle" font-family="Prompt" font-weight="700" font-size="68" fill="#ffffff">${escapeXml(l)}</text>`)
+      .map((l, i) => `
+        <text x="542" y="${1225 + i * 84 + 3}" text-anchor="middle" font-family="Prompt" font-weight="700" font-size="66" fill="#000000" fill-opacity="0.5">${escapeXml(l)}</text>
+        <text x="540" y="${1225 + i * 84}" text-anchor="middle" font-family="Prompt" font-weight="700" font-size="66" fill="#ffffff">${escapeXml(l)}</text>
+      `)
       .join("\n");
 
     const contactLine = [
@@ -404,16 +413,16 @@ function buildReelsSlideSvg({ slide, kit, bgDataUri, logoDataUri }) {
       .filter(Boolean)
       .join("   |   ");
 
-    const ctaY = Math.max(1340, 1085 + titleLines.length * 86 + 38);
+    const ctaY = Math.max(1430, 1225 + titleLines.length * 84 + 28);
     centerBody = `
-      <rect x="56" y="885" width="968" height="860" rx="48" fill="rgba(11,19,43,0.9)" stroke="${accent}" stroke-width="4" />
-      <rect x="270" y="945" width="540" height="62" rx="31" fill="${accent}" />
-      <text x="540" y="987" text-anchor="middle" font-family="Prompt" font-weight="700" font-size="30" fill="#0b132b">${escapeXml(stripEmoji(slide.kicker))}</text>
+      <rect x="52" y="1050" width="976" height="750" rx="48" fill="rgba(8,14,30,0.6)" stroke="rgba(255,255,255,0.28)" stroke-width="2.5" />
+      <rect x="270" y="1095" width="540" height="58" rx="29" fill="${accent}" />
+      <text x="540" y="1134" text-anchor="middle" font-family="Prompt" font-weight="700" font-size="29" fill="#0b132b">${escapeXml(stripEmoji(slide.kicker))}</text>
       ${titleSvg}
-      <rect x="116" y="${ctaY}" width="848" height="124" rx="62" fill="${accent}" />
-      <text x="540" y="${ctaY + 75}" text-anchor="middle" font-family="Prompt" font-weight="700" font-size="38" fill="#0b132b">${escapeXml(stripEmoji(slide.cta))}</text>
-      <text x="540" y="${ctaY + 195}" text-anchor="middle" font-family="Prompt" font-weight="600" font-size="34" fill="#f8fafc">${escapeXml(contactLine || "ทักแชทหน้าเพจได้ตลอด 24 ชม.")}</text>
-      <text x="540" y="${ctaY + 265}" text-anchor="middle" font-family="Prompt" font-weight="400" font-size="27" fill="#cbd5e1">กดลิงก์ในคอมเมนต์แรก หรือ Bio เพื่อคำนวณราคาฟรี 30 วิ</text>
+      <rect x="116" y="${ctaY}" width="848" height="122" rx="61" fill="${accent}" />
+      <text x="540" y="${ctaY + 74}" text-anchor="middle" font-family="Prompt" font-weight="700" font-size="38" fill="#0b132b">${escapeXml(stripEmoji(slide.cta))}</text>
+      <text x="540" y="${ctaY + 188}" text-anchor="middle" font-family="Prompt" font-weight="600" font-size="34" fill="#ffffff">${escapeXml(contactLine || "ทักแชทหน้าเพจได้ตลอด 24 ชม.")}</text>
+      <text x="540" y="${ctaY + 252}" text-anchor="middle" font-family="Prompt" font-weight="400" font-size="26" fill="#e2e8f0">กดลิงก์ในคอมเมนต์แรก หรือ Bio เพื่อคำนวณราคาฟรี 30 วิ</text>
     `;
   }
 
@@ -527,6 +536,56 @@ async function renderReelsSlideBuffer({
   return outBuf;
 }
 
+// คืนเฉพาะภาพพื้นหลังคลีนๆ (ไม่มีตัวหนังสือแปะ) สำหรับ Kinetic Motion Reels Engine ที่ทำตัวหนังสือเด้งแยกเลเยอร์!
+async function renderReelsRawPhotoBuffer({
+  brandProfile = {},
+  slideIndex = 1,
+  photoMode = "clean_8k",
+  seed = 0,
+  photoOffset = 0
+}) {
+  const idx = Math.max(1, Math.min(4, parseInt(slideIndex, 10) || 1));
+  const kit = getDefaultBrandKit(brandProfile);
+  const niche = detectNiche(brandProfile);
+  const seedNum = Math.abs(parseInt(seed, 10) || 0);
+  const offsetNum = Math.abs(parseInt(photoOffset, 10) || 0);
+
+  const fallbacks = getFallbackPhotosForNiche(niche);
+  const allReal = Array.isArray(kit.realPhotos) ? kit.realPhotos.filter(Boolean) : [];
+  const manualReal = allReal.filter((u) => u.startsWith("data:image/"));
+
+  let candidatePool = [];
+  if (photoMode === "real_fb" && allReal.length > 0) {
+    candidatePool = allReal;
+  } else if (photoMode === "hybrid") {
+    const maxLen = Math.max(fallbacks.length, Math.min(allReal.length, 16));
+    for (let i = 0; i < maxLen; i++) {
+      if (fallbacks[i % fallbacks.length]) candidatePool.push(fallbacks[i % fallbacks.length]);
+      if (allReal[i]) candidatePool.push(allReal[i]);
+    }
+  } else {
+    candidatePool = [...manualReal, ...fallbacks];
+  }
+  if (candidatePool.length === 0) candidatePool = fallbacks;
+
+  const pickIdx = (seedNum * 3 + (idx - 1) + offsetNum) % candidatePool.length;
+  const chosenPhoto = candidatePool[pickIdx];
+  const fallbackRel = fallbacks[(idx - 1) % fallbacks.length];
+  const localSafeFallback = fallbackRel.startsWith("http") ? "images/builtin/builtin_thai_tv_wall.jpg" : fallbackRel;
+
+  const bgDataUri = await loadPhotoDataUri(chosenPhoto, localSafeFallback);
+  if (bgDataUri && bgDataUri.startsWith("data:")) {
+    const comma = bgDataUri.indexOf(",");
+    const mimeMatch = bgDataUri.match(/^data:([^;]+);base64,/);
+    return {
+      mime: mimeMatch ? mimeMatch[1] : "image/jpeg",
+      buffer: Buffer.from(bgDataUri.slice(comma + 1), "base64")
+    };
+  }
+  const fp = path.join(PUBLIC_DIR, localSafeFallback);
+  return { mime: "image/jpeg", buffer: fs.readFileSync(fp) };
+}
+
 function clearReelsCache(prefix = "") {
   try {
     if (!fs.existsSync(REELS_CACHE_DIR)) return;
@@ -539,5 +598,6 @@ function clearReelsCache(prefix = "") {
 module.exports = {
   buildReelsStoryboard,
   renderReelsSlideBuffer,
+  renderReelsRawPhotoBuffer,
   clearReelsCache
 };

@@ -758,9 +758,11 @@
             </div>
 
             <div style="margin-top:12px;">
-              <label style="font-size:12px; color:#94a3b8; display:block; margin-bottom:6px;">สลับสไตล์กราฟิก (5 ธีมระดับเอเจนซี่):</label>
+              <label style="font-size:12px; color:#94a3b8; display:block; margin-bottom:6px;">สลับสไตล์กราฟิก (7 ธีมระดับเอเจนซี่):</label>
               <div style="display:grid; grid-template-columns:repeat(2, 1fr); gap:8px; margin-bottom:12px;">
-                <button type="button" class="btn-secondary btn-sm" onclick="handleStudioSelectTheme('collage_showcase')" style="grid-column:span 2; background:linear-gradient(135deg,rgba(212,175,55,0.22),rgba(99,102,241,0.22)); border-color:rgba(212,175,55,0.55); color:#fde68a;">📸 Magazine Collage 3 รูป (โชว์งานจริง 3 มุมในภาพเดียว!)</button>
+                <button type="button" class="btn-secondary btn-sm" onclick="handleStudioSelectTheme('editorial_minimal')" style="background:linear-gradient(135deg,rgba(245,158,11,0.24),rgba(16,185,129,0.22)); border-color:rgba(245,158,11,0.65); color:#fef08a;">✨ Luxury Minimal (โชว์รูปเต็ม 85%!)</button>
+                <button type="button" class="btn-secondary btn-sm" onclick="handleStudioSelectTheme('before_after')" style="background:linear-gradient(135deg,rgba(236,72,153,0.24),rgba(99,102,241,0.24)); border-color:rgba(236,72,153,0.6); color:#fbcfe8;">⚡ Before / After (แบ่งครึ่งจอ)</button>
+                <button type="button" class="btn-secondary btn-sm" onclick="handleStudioSelectTheme('collage_showcase')" style="grid-column:span 2; background:linear-gradient(135deg,rgba(212,175,55,0.2),rgba(99,102,241,0.2)); border-color:rgba(212,175,55,0.5); color:#fde68a;">📸 Magazine Collage 3 รูป (โชว์งานจริง 3 มุมในภาพเดียว!)</button>
                 <button type="button" class="btn-secondary btn-sm" onclick="handleStudioSelectTheme('luxury_editorial')">👑 Luxury (บิ้วอิน)</button>
                 <button type="button" class="btn-secondary btn-sm" onclick="handleStudioSelectTheme('clean_trust')">🏗️ Clean Trust (สร้างบ้าน)</button>
                 <button type="button" class="btn-secondary btn-sm" onclick="handleStudioSelectTheme('cozy_cute')">🐶 Cozy Cute (น้องหมา)</button>
@@ -837,6 +839,8 @@
                   <div class="form-group">
                     <label>ธีมกราฟิกเริ่มต้น</label>
                     <select id="bkThemeStyle">
+                      <option value="editorial_minimal">✨ Luxury Minimal (โชว์รูปเต็ม 85%)</option>
+                      <option value="before_after">⚡ Before / After (แบ่งครึ่งจอ)</option>
                       <option value="collage_showcase">📸 Magazine Collage 3 รูป (โชว์หลายมุม)</option>
                       <option value="luxury_editorial">👑 Luxury Editorial</option>
                       <option value="clean_trust">🏗️ Clean Trust</option>
@@ -879,36 +883,51 @@
                 <!-- Rendered by JS -->
               </div>
 
-              <!-- AI Fresh Background Generator -->
+              <!-- AI Fresh Background Generator (Google Imagen 3/4 + Pollinations HD) -->
               <div style="padding-top:10px; border-top:1px solid rgba(255,255,255,0.08);">
-                <label style="font-size:12px; font-weight:600; color:#c7d2fe; display:block; margin-bottom:6px;">✨ เจนภาพพื้นหลัง AI สดใหม่ตรงโจทย์ (เพิ่มเข้าคลังภาพทันที):</label>
-                <div style="display:flex; gap:8px;">
-                  <input type="text" id="studioAiBgPrompt" placeholder="เช่น Modern white Thai house Chiang Mai garden morning sunlight" style="flex:1; padding:8px 10px; border-radius:8px; background:#0f172a; border:1px solid rgba(255,255,255,0.16); color:#f8fafc; font-size:12.5px;" />
-                  <button type="button" id="btnGenAiBg" class="btn-primary btn-sm" style="background:linear-gradient(135deg,#8b5cf6,#6366f1); border:none; white-space:nowrap;" onclick="handleGenerateFreshAiBackground()">✨ เจนภาพ AI</button>
+                <label style="font-size:12px; font-weight:600; color:#c7d2fe; display:block; margin-bottom:6px;">✨ เจนภาพถ่าย 8K ระดับนิตยสารด้วย Google Imagen / AI (เลือกได้ทั้ง 1:1 และ 9:16):</label>
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                  <input type="text" id="studioAiBgPrompt" placeholder="เช่น Luxury modern Thai house Chiang Mai golden hour sunlight" style="flex:1; min-width:170px; padding:8px 10px; border-radius:8px; background:#0f172a; border:1px solid rgba(255,255,255,0.16); color:#f8fafc; font-size:12.5px;" />
+                  <select id="studioAiBgRatio" style="padding:8px 8px; border-radius:8px; background:#0f172a; border:1px solid rgba(139,92,246,0.45); color:#e2e8f0; font-size:12px;">
+                    <option value="1:1">1:1 โปสเตอร์</option>
+                    <option value="9:16">9:16 คลิป Reels</option>
+                  </select>
+                  <button type="button" id="btnGenAiBg" class="btn-primary btn-sm" style="background:linear-gradient(135deg,#8b5cf6,#6366f1); border:none; white-space:nowrap;" onclick="handleGenerateFreshAiBackground()">✨ เจนภาพ 8K</button>
                 </div>
               </div>
             </div>
           </div>
         </div>
 
-        <!-- 🎬 AI Reels & TikTok 9:16 Vertical Video Studio -->
+        <!-- 🎬 AI Kinetic Motion Reels & TikTok 9:16 Video Studio Pro -->
         <div class="card" style="margin-top:18px; border:1px solid rgba(236,72,153,0.45); background:linear-gradient(135deg, rgba(15,23,42,0.96), rgba(88,28,135,0.2));">
-          <div class="card-header" style="margin-bottom:14px; flex-wrap:wrap; gap:10px;">
+          <div class="card-header" style="margin-bottom:12px; flex-wrap:wrap; gap:10px;">
             <div>
-              <h3 style="margin:0; font-size:16.5px; color:#f9a8d4;">🎬 AI Reels &amp; TikTok Video Studio (คลิปแนวตั้ง 9:16 เปิดการมองเห็น 4–8 เท่า!)</h3>
-              <small style="color:#94a3b8;">สร้างชุดสไลด์ 9:16 ระดับเอเจนซี่ 4 เฟรม (Hook → ผลงานจริง → จุดเด่น → CTA) พร้อมเรนเดอร์เป็นวิดีโอเคลื่อนไหว Ken Burns 30fps!</small>
+              <h3 style="margin:0; font-size:16.5px; color:#f9a8d4;">🎬 AI Kinetic Motion Reels Pro (ภาพเคลื่อนไหว + ตัวหนังสือเด้ง + เพลงประกอบ!)</h3>
+              <small style="color:#94a3b8;">แยกภาพพื้นหลังแพน/ซูมเต็มตา 80% ออกจากตัวหนังสือไทยเด้งทีละจังหวะ + แสงโบเก้ + มิกซ์เพลงลงไฟล์วิดีโออัตโนมัติ!</small>
             </div>
             <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-              <select id="reelsPhotoModeSelect" onchange="refreshReelsStudioSlides()" style="padding:7px 10px; border-radius:8px; background:#0f172a; border:1px solid rgba(236,72,153,0.45); color:#f8fafc; font-size:12.5px; font-weight:600;">
-                <option value="clean_8k">🌟 ภาพ 8K สวยคลีน (ไร้ตัวหนังสือซ้อน — แนะนำ!)</option>
+              <select id="reelsPhotoModeSelect" onchange="refreshReelsStudioSlides()" style="padding:7px 10px; border-radius:8px; background:#0f172a; border:1px solid rgba(236,72,153,0.45); color:#f8fafc; font-size:12px; font-weight:600;">
+                <option value="clean_8k">🌟 ภาพ 8K สวยคลีน (ไร้ตัวหนังสือซ้อน)</option>
                 <option value="hybrid">🔀 ผสมภาพ 8K + รูปหน้างานจริง FB</option>
-                <option value="real_fb">📘 รูปจริงจากเพจ FB ล้วน (สลับรายเฟรมได้)</option>
+                <option value="real_fb">📘 รูปจริงจากเพจ FB ล้วน</option>
               </select>
-              <button type="button" class="btn-secondary btn-sm" style="border-color:rgba(245,158,11,0.6); color:#fde68a;" onclick="handleRerollReels()">🎲 รีคลิปใหม่ (สุ่มรูป+พาดหัว)</button>
-              <button type="button" id="btnPlayReelsPreview" class="btn-primary btn-sm" style="background:linear-gradient(135deg,#ec4899,#8b5cf6); border:none;" onclick="handlePlayReelsPreview(false)">▶️ เล่นพรีวิวคลิป 9:16</button>
+              <select id="reelsMusicModeSelect" style="padding:7px 10px; border-radius:8px; background:#0f172a; border:1px solid rgba(245,158,11,0.5); color:#fde68a; font-size:12px; font-weight:600;">
+                <option value="luxury">🎵 เพลง Luxury Chill (หรูอบอุ่น)</option>
+                <option value="upbeat">🔥 เพลง Modern Upbeat (สนุกทันสมัย)</option>
+                <option value="cozy">🐶 เพลง Cute Cozy (น่ารักละมุน)</option>
+                <option value="none">🔇 ไม่มีเสียง (ใส่เพลงเองใน TikTok)</option>
+              </select>
+              <label class="btn-secondary btn-sm" style="cursor:pointer; margin:0; padding:6px 10px; border-radius:8px; font-size:12px;">
+                🎧 ใส่ไฟล์ MP3 เอง
+                <input type="file" id="reelsCustomMp3Input" accept="audio/*" style="display:none;" onchange="handleSelectCustomReelsMp3(event)" />
+              </label>
+              <button type="button" class="btn-secondary btn-sm" style="border-color:rgba(245,158,11,0.6); color:#fde68a;" onclick="handleRerollReels()">🎲 รีคลิปใหม่</button>
+              <button type="button" id="btnPlayReelsPreview" class="btn-primary btn-sm" style="background:linear-gradient(135deg,#ec4899,#8b5cf6); border:none;" onclick="handlePlayReelsPreview(false)">▶️ พรีวิว Kinetic Reels</button>
               <button type="button" id="btnExportReelsVideo" class="btn-primary btn-sm" style="background:linear-gradient(135deg,#10b981,#0ea5e9); border:none;" onclick="handlePlayReelsPreview(true)">🎬 เรนเดอร์ &amp; ดาวน์โหลดคลิป</button>
             </div>
           </div>
+          <div id="reelsCustomMp3Label" style="display:none; font-size:12px; color:#6ee7b7; margin-bottom:10px;"></div>
 
           <div style="display:grid; grid-template-columns:minmax(220px, 270px) 1fr; gap:18px; align-items:start;">
             <!-- Phone Reels Player Canvas -->

@@ -3918,14 +3918,16 @@ async function handleGenerateFreshAiBackground() {
     btn.disabled = true;
     btn.textContent = "⏳ กำลังเจนภาพ AI...";
   }
-  showToast("✨ กำลังสั่ง AI เจนภาพพื้นหลังใหม่ความละเอียดสูง...");
+  const aspectRatio = document.getElementById("studioAiBgRatio")?.value || "1:1";
+  showToast(`✨ กำลังสั่ง Google Imagen / AI เจนภาพถ่าย 8K (${aspectRatio})...`);
   try {
     const res = await fetch("/api/posters/generate-ai-bg", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         brandId: appState.settings?.activeBrandId || "",
-        prompt
+        prompt,
+        aspectRatio
       })
     });
     const data = await res.json();
@@ -3935,14 +3937,16 @@ async function handleGenerateFreshAiBackground() {
       studioSelectedPhotoIdx = "0";
       renderStudioRealPhotosGrid();
       refreshStudioPosterPreview();
-      showToast("🎉 เจนภาพพื้นหลัง AI สดใหม่และประกอบเป็นโปสเตอร์เรียบร้อย!");
+      if (typeof refreshReelsStudioSlides === "function") refreshReelsStudioSlides();
+      const eng = data.generatorUsed && data.generatorUsed.includes("imagen") ? `Google Imagen (${data.generatorUsed})` : "AI Flux HD";
+      showToast(`🎉 เจนภาพ 8K ด้วย ${eng} (${aspectRatio}) และอัปเดตลงโปสเตอร์+คลิป Reels แล้ว!`);
     }
   } catch (err) {
     showToast("❌ เจนภาพไม่สำเร็จ: " + err.message);
   } finally {
     if (btn) {
       btn.disabled = false;
-      btn.textContent = "✨ เจนภาพ AI";
+      btn.textContent = "✨ เจนภาพ 8K";
     }
   }
 }
@@ -4108,6 +4112,25 @@ function handleRerollReels() {
   showToast(`🎲 รีคลิปใหม่รอบที่ #${reelsRerollSeed} — เปลี่ยนพาดหัว Hook + ชุดภาพใหม่ครบทั้ง 4 เฟรมแล้ว!`);
 }
 
+let currentReelsRawUrls = [];
+let currentReelsStoryboard = null;
+let reelsCustomMp3File = null;
+
+function handleSelectCustomReelsMp3(e) {
+  const f = e?.target?.files?.[0] || null;
+  reelsCustomMp3File = f;
+  const lbl = document.getElementById("reelsCustomMp3Label");
+  if (lbl) {
+    if (f) {
+      lbl.style.display = "block";
+      lbl.textContent = `🎵 ใช้เพลง MP3 ของคุณเอง: "${f.name}" (จะมิกซ์ฝังลงคลิปอัตโนมัติตอนกดพรีวิว/เรนเดอร์)`;
+    } else {
+      lbl.style.display = "none";
+    }
+  }
+  if (f) showToast(`🎵 เลือกเพลง "${f.name}" เรียบร้อย พร้อมมิกซ์ลงคลิป 9:16!`);
+}
+
 function handleSwapSingleReelSlide(slideIdxZeroBased) {
   const idx = Math.max(0, Math.min(3, Number(slideIdxZeroBased) || 0));
   reelsPerFrameOffsets[idx] = (reelsPerFrameOffsets[idx] || 0) + 1;
@@ -4125,7 +4148,9 @@ function handleSwapSingleReelSlide(slideIdxZeroBased) {
 
   const newJpgUrl = `/api/reels/preview/${idx + 1}.jpg?${qs.toString()}`;
   const newPngUrl = `/api/reels/preview/${idx + 1}.png?${qs.toString()}`;
+  const newRawUrl = `/api/reels/raw-photo/${idx + 1}.jpg?${qs.toString()}`;
   currentReelsSlideUrls[idx] = newJpgUrl;
+  currentReelsRawUrls[idx] = newRawUrl;
 
   const imgEl = document.querySelector(`#reelsSlidesGrid img.reels-slide-img[data-slide-idx="${idx}"]`);
   if (imgEl) {
@@ -4161,10 +4186,19 @@ async function refreshReelsStudioSlides() {
     const res = await fetch(`/api/reels/storyboard?${qs.toString()}`);
     if (!res.ok) return;
     const data = await res.json();
-    const slides = data.storyboard?.slides || [];
+    currentReelsStoryboard = data.storyboard || null;
+    const slides = currentReelsStoryboard?.slides || [];
     const ts = Date.now();
-    // ใช้ JPEG สำหรับแสดงผลและเรนเดอร์คลิป (เล็กกว่า PNG 5 เท่า โหลดไวทันใจไม่ติด Timeout!)
     currentReelsSlideUrls = slides.map((s, idx) => `${s.jpgUrl || s.pngUrl}&photoOffset=${reelsPerFrameOffsets[idx] || 0}&t=${ts}`);
+    currentReelsRawUrls = slides.map((s, idx) => `${s.rawPhotoUrl || s.jpgUrl}&photoOffset=${reelsPerFrameOffsets[idx] || 0}&t=${ts}`);
+
+    // ปรับอารมณ์เพลงอัตโนมัติตามเพจ (ถ้าผู้ใช้ยังไม่ได้เลือกเพลงเอง)
+    const musicSel = document.getElementById("reelsMusicModeSelect");
+    if (musicSel && !reelsCustomMp3File) {
+      if (currentReelsStoryboard?.niche === "pet") musicSel.value = "cozy";
+      else if (currentReelsStoryboard?.niche === "construction") musicSel.value = "upbeat";
+      else musicSel.value = "luxury";
+    }
 
     grid.innerHTML = slides
       .map((s, idx) => {
@@ -4187,7 +4221,6 @@ async function refreshReelsStudioSlides() {
       })
       .join("");
 
-    // วาดเฟรมแรกเป็นหน้าปกบนเครื่องเล่นมือถือทันทีเมื่อโหลดเสร็จ
     const firstImgEl = grid.querySelector("img.reels-slide-img");
     if (firstImgEl) {
       const drawCover = () => {
@@ -4226,23 +4259,529 @@ function loadCanvasImage(url, existingImgEl = null) {
   });
 }
 
+// ==========================================
+// 🎵 WEB AUDIO STUDIO MUSIC ENGINE + MP3 MIXER
+// ==========================================
+async function startReelsAudioTrack(mood, durationSec, customFile) {
+  if (mood === "none" && !customFile) return null;
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtx) return null;
+
+  const ctx = new AudioCtx();
+  if (ctx.state === "suspended") {
+    try { await ctx.resume(); } catch (e) {}
+  }
+
+  const master = ctx.createGain();
+  master.gain.setValueAtTime(0.001, ctx.currentTime);
+  master.gain.linearRampToValueAtTime(0.45, ctx.currentTime + 0.6);
+  master.gain.setValueAtTime(0.45, ctx.currentTime + Math.max(1, durationSec - 1.2));
+  master.gain.linearRampToValueAtTime(0.001, ctx.currentTime + durationSec);
+
+  const dest = ctx.createMediaStreamDestination();
+  master.connect(dest);
+  master.connect(ctx.destination);
+
+  // 1) ถ้าผู้ใช้อัปโหลดไฟล์ MP3 เอง
+  if (customFile) {
+    try {
+      const arrBuf = await customFile.arrayBuffer();
+      const decoded = await ctx.decodeAudioData(arrBuf);
+      const src = ctx.createBufferSource();
+      src.buffer = decoded;
+      src.loop = true;
+      src.connect(master);
+      src.start(ctx.currentTime);
+      src.stop(ctx.currentTime + durationSec + 0.2);
+      return {
+        stream: dest.stream,
+        stop: () => {
+          try { src.stop(); } catch (e) {}
+          try { ctx.close(); } catch (e) {}
+        }
+      };
+    } catch (err) {
+      console.warn("Custom MP3 decode fallback to built-in synth:", err.message);
+    }
+  }
+
+  // 2) สร้างเสียงดนตรีระดับโฆษณาไร้ลิขสิทธิ์ 3 สไตล์ (Luxury Chill / Modern Upbeat / Cute Cozy)
+  const now = ctx.currentTime;
+  const playTone = (freq, start, dur, type = "sine", vol = 0.14) => {
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, start);
+    g.gain.setValueAtTime(0.0001, start);
+    g.gain.linearRampToValueAtTime(vol, start + 0.04);
+    g.gain.exponentialRampToValueAtTime(0.0008, start + dur);
+    osc.connect(g);
+    g.connect(master);
+    osc.start(start);
+    osc.stop(start + dur + 0.05);
+  };
+
+  if (mood === "cozy") {
+    // น่ารักละมุนสไตล์คาเฟ่/สัตว์เลี้ยง (C Major Pentatonic Music-box + Warm Pad)
+    const notes = [523.25, 659.25, 783.99, 659.25, 587.33, 659.25, 880.0, 783.99, 659.25, 523.25, 587.33, 659.25];
+    const chords = [
+      [261.63, 329.63, 392.0],
+      [220.0, 261.63, 329.63],
+      [174.61, 220.0, 261.63],
+      [196.0, 246.94, 293.66]
+    ];
+    for (let bar = 0; bar < 4; bar++) {
+      const t0 = now + bar * 2.8;
+      chords[bar % 4].forEach((f) => playTone(f, t0, 2.7, "triangle", 0.09));
+      for (let step = 0; step < 8; step++) {
+        const nf = notes[(bar * 3 + step) % notes.length];
+        playTone(nf, t0 + step * 0.35, 0.45, "sine", 0.11);
+      }
+    }
+  } else if (mood === "upbeat") {
+    // สนุกทันสมัยสไตล์โฆษณาโปรโมชัน (Modern Pluck + Soft Sub Kick)
+    const bass = [110.0, 146.83, 130.81, 164.81];
+    const arp = [440, 523.25, 659.25, 783.99, 659.25, 523.25];
+    for (let beat = 0; beat < Math.ceil(durationSec * 2.1); beat++) {
+      const t = now + beat * 0.46;
+      const bFreq = bass[Math.floor(beat / 4) % bass.length];
+      if (beat % 2 === 0) playTone(bFreq, t, 0.32, "triangle", 0.22);
+      playTone(arp[beat % arp.length], t, 0.24, "sine", 0.11);
+      playTone(arp[(beat + 2) % arp.length] * 0.5, t + 0.23, 0.2, "triangle", 0.08);
+    }
+  } else {
+    // Luxury Architectural Lounge (Warm Maj7 Rhodes Chords + Deep Warm Sub)
+    const chords = [
+      [130.81, 261.63, 329.63, 392.0, 493.88], // Cmaj7
+      [110.0, 220.0, 261.63, 329.63, 392.0],   // Am7
+      [174.61, 220.0, 261.63, 329.63, 440.0],  // Fmaj7
+      [146.83, 246.94, 293.66, 392.0, 440.0]   // G6
+    ];
+    for (let bar = 0; bar < 4; bar++) {
+      const t0 = now + bar * 2.85;
+      const ch = chords[bar % chords.length];
+      ch.forEach((f, idx) => {
+        playTone(f, t0 + idx * 0.05, 2.8, idx === 0 ? "sine" : "triangle", idx === 0 ? 0.16 : 0.085);
+      });
+      // Delicate high piano shimmer
+      playTone(ch[ch.length - 1] * 2, t0 + 0.7, 1.2, "sine", 0.055);
+      playTone(ch[ch.length - 2] * 2, t0 + 1.5, 1.1, "sine", 0.05);
+    }
+  }
+
+  return {
+    stream: dest.stream,
+    stop: () => {
+      try { ctx.close(); } catch (e) {}
+    }
+  };
+}
+
+// ==========================================
+// ✨ KINETIC TYPOGRAPHY & LAYERED CINEMATIC HELPERS
+// ==========================================
+function easeOutCubic(x) {
+  const t = Math.max(0, Math.min(1, x));
+  return 1 - Math.pow(1 - t, 3);
+}
+
+function drawRoundedRectPath(ctx, x, y, w, h, r) {
+  const rad = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rad, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rad);
+  ctx.arcTo(x + w, y + h, x, y + h, rad);
+  ctx.arcTo(x, y + h, x, y, rad);
+  ctx.arcTo(x, y, x + w, y, rad);
+  ctx.closePath();
+}
+
+function wrapCanvasThaiLines(ctx, text, maxWidth, maxLines = 3) {
+  const clean = String(text || "").replace(/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}]/gu, "").trim();
+  if (!clean) return [];
+  let words = [];
+  try {
+    if (typeof Intl !== "undefined" && Intl.Segmenter) {
+      words = [...new Intl.Segmenter("th", { granularity: "word" }).segment(clean)].map((s) => s.segment);
+    } else {
+      words = clean.split(/(\s+)/);
+    }
+  } catch (e) {
+    words = clean.split(/(\s+)/);
+  }
+  const lines = [];
+  let cur = "";
+  for (const w of words) {
+    const test = cur + w;
+    if (ctx.measureText(test.trim()).width <= maxWidth || !cur.trim()) {
+      cur = test;
+    } else {
+      lines.push(cur.trim());
+      cur = w.trimStart();
+      if (lines.length >= maxLines) break;
+    }
+  }
+  if (cur.trim() && lines.length < maxLines) lines.push(cur.trim());
+  return lines;
+}
+
+function drawCoverCinematicPhoto(ctx, img, W, H, sceneIdx, localT) {
+  if (!img || !img.naturalWidth) return;
+  const imgRatio = img.naturalWidth / img.naturalHeight;
+  const canvasRatio = W / H;
+  let baseW, baseH;
+  if (imgRatio > canvasRatio) {
+    baseH = H;
+    baseW = H * imgRatio;
+  } else {
+    baseW = W;
+    baseH = W / imgRatio;
+  }
+
+  // Alternating cinematic camera moves per scene
+  let scale = 1.04 + localT * 0.08;
+  let panX = 0;
+  let panY = 0;
+  if (sceneIdx === 1) {
+    scale = 1.12;
+    panX = (localT - 0.5) * 44;
+  } else if (sceneIdx === 2) {
+    scale = 1.12 - localT * 0.07;
+    panX = (0.5 - localT) * 38;
+  } else if (sceneIdx === 3) {
+    scale = 1.03 + localT * 0.09;
+    panY = -localT * 22;
+  }
+
+  const dw = baseW * scale;
+  const dh = baseH * scale;
+  const dx = (W - dw) / 2 + panX;
+  const dy = (H - dh) / 2 + panY;
+  ctx.drawImage(img, dx, dy, dw, dh);
+}
+
+const BOKEH_PARTICLES = Array.from({ length: 14 }, (_, i) => ({
+  x: ((i * 73 + 41) % 100) / 100,
+  y: ((i * 37 + 19) % 100) / 100,
+  r: 4 + (i % 5) * 4,
+  speed: 0.04 + (i % 4) * 0.02,
+  phase: i * 1.1
+}));
+
+function drawKineticReelsFrame(ctx, W, H, { storyboard, rawImages, logoImg, elapsed, slideDurationMs, fadeMs, totalDurationMs }) {
+  const slides = storyboard?.slides || [];
+  const accent = storyboard?.accentColor || "#d4af37";
+  const brandName = storyboard?.brandName || "KPN Studio";
+  const sceneIdx = Math.min(rawImages.length - 1, Math.floor(elapsed / slideDurationMs));
+  const localMs = elapsed % slideDurationMs;
+  const localT = Math.min(1, localMs / slideDurationMs);
+  const slide = slides[sceneIdx] || slides[0] || {};
+
+  // 1. Layer 1: Full-Bleed Cinematic Moving Background Photo + Smooth Crossfade
+  ctx.clearRect(0, 0, W, H);
+  ctx.globalAlpha = 1;
+  drawCoverCinematicPhoto(ctx, rawImages[sceneIdx], W, H, sceneIdx, localT);
+
+  const timeLeft = slideDurationMs - localMs;
+  if (timeLeft < fadeMs && sceneIdx < rawImages.length - 1) {
+    ctx.globalAlpha = Math.max(0, Math.min(1, 1 - timeLeft / fadeMs));
+    drawCoverCinematicPhoto(ctx, rawImages[sceneIdx + 1], W, H, sceneIdx + 1, 0);
+    ctx.globalAlpha = 1;
+  }
+
+  // 2. Layer 2: Silky Editorial Vignette (80% photo stays crisp & clear!)
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, "rgba(5,9,20,0.62)");
+  grad.addColorStop(0.24, "rgba(5,9,20,0.06)");
+  grad.addColorStop(0.55, "rgba(5,9,20,0.12)");
+  grad.addColorStop(0.8, "rgba(5,9,20,0.68)");
+  grad.addColorStop(1, "rgba(5,9,20,0.94)");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+
+  // 3. Layer 3: Subtle Floating Gold Bokeh Shimmer
+  const secTotal = elapsed / 1000;
+  for (const p of BOKEH_PARTICLES) {
+    const px = p.x * W + Math.sin(secTotal * 1.1 + p.phase) * 18;
+    const py = (((p.y - secTotal * p.speed) % 1) + 1) % 1 * H;
+    const alpha = 0.08 + 0.1 * (0.5 + 0.5 * Math.sin(secTotal * 2.2 + p.phase));
+    ctx.beginPath();
+    ctx.arc(px, py, p.r, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(247, 220, 136, ${alpha.toFixed(3)})`;
+    ctx.fill();
+  }
+
+  // 4. Layer 4: Smooth Live Story Progress Bar (Top)
+  const barGap = 10;
+  const barPad = 28;
+  const segW = (W - barPad * 2 - barGap * 3) / 4;
+  for (let i = 0; i < 4; i++) {
+    const bx = barPad + i * (segW + barGap);
+    drawRoundedRectPath(ctx, bx, 32, segW, 5, 2.5);
+    ctx.fillStyle = "rgba(255,255,255,0.28)";
+    ctx.fill();
+    const fillPct = i < sceneIdx ? 1 : i === sceneIdx ? localT : 0;
+    if (fillPct > 0) {
+      drawRoundedRectPath(ctx, bx, 32, Math.max(5, segW * fillPct), 5, 2.5);
+      ctx.fillStyle = accent;
+      ctx.fill();
+    }
+  }
+
+  // 5. Layer 5: Floating Circular Page Logo + Brand Name
+  const logoCx = 62;
+  const logoCy = 86;
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(logoCx, logoCy, 28, 0, Math.PI * 2);
+  ctx.fillStyle = "#0b132b";
+  ctx.fill();
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = accent;
+  ctx.stroke();
+  if (logoImg && logoImg.naturalWidth > 0) {
+    ctx.clip();
+    ctx.drawImage(logoImg, logoCx - 26, logoCy - 26, 52, 52);
+  } else {
+    ctx.fillStyle = accent;
+    ctx.font = "700 18px Prompt, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(brandName.slice(0, 3), logoCx, logoCy + 1);
+  }
+  ctx.restore();
+
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+  ctx.shadowColor = "rgba(0,0,0,0.65)";
+  ctx.shadowBlur = 10;
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "700 22px Prompt, sans-serif";
+  ctx.fillText(brandName.slice(0, 32), 104, 83);
+  ctx.fillStyle = accent;
+  ctx.font = "600 15px Prompt, sans-serif";
+  ctx.fillText(slide.badge || `0${sceneIdx + 1} / 04`, 104, 105);
+  ctx.shadowBlur = 0;
+
+  // 6. Layer 6: TRUE KINETIC ANIMATED THAI TYPOGRAPHY PER SCENE!
+  const pPill = easeOutCubic((localT - 0.04) / 0.18);
+  const pHead = easeOutCubic((localT - 0.12) / 0.22);
+  const pSub = easeOutCubic((localT - 0.26) / 0.22);
+
+  if (sceneIdx === 0) {
+    // SCENE 1: Bold Full-Bleed Viral Hook + Expanding Gold Rule
+    const kicker = String(slide.kicker || "โปรโมชันพิเศษ").replace(/[\u{1F000}-\u{1FFFF}]/gu, "").trim();
+    ctx.save();
+    ctx.globalAlpha = pPill;
+    ctx.font = "700 20px Prompt, sans-serif";
+    const pillW = Math.min(W - 88, ctx.measureText(kicker).width + 44);
+    const pillY = 795 + (1 - pPill) * 26;
+    drawRoundedRectPath(ctx, 44, pillY, pillW, 44, 22);
+    ctx.fillStyle = accent;
+    ctx.fill();
+    ctx.fillStyle = "#0b132b";
+    ctx.fillText(kicker, 66, pillY + 29);
+    ctx.restore();
+
+    ctx.save();
+    ctx.globalAlpha = pHead;
+    ctx.font = "700 48px Prompt, sans-serif";
+    const hLines = wrapCanvasThaiLines(ctx, slide.title, W - 88, 3);
+    ctx.shadowColor = "rgba(0,0,0,0.75)";
+    ctx.shadowBlur = 16;
+    ctx.fillStyle = "#ffffff";
+    hLines.forEach((line, i) => {
+      const liProg = easeOutCubic((localT - (0.12 + i * 0.08)) / 0.2);
+      ctx.globalAlpha = liProg;
+      ctx.fillText(line, 44, 902 + i * 62 + (1 - liProg) * 34);
+    });
+    ctx.restore();
+
+    // Expanding Gold Editorial Rule
+    const ruleProg = easeOutCubic((localT - 0.24) / 0.2);
+    const ruleY = 902 + Math.max(1, hLines.length) * 62 + 8;
+    drawRoundedRectPath(ctx, 44, ruleY, Math.max(4, 130 * ruleProg), 5, 2.5);
+    ctx.fillStyle = accent;
+    ctx.fill();
+
+    // Subtitle
+    ctx.save();
+    ctx.globalAlpha = pSub;
+    ctx.font = "600 24px Prompt, sans-serif";
+    const subLines = wrapCanvasThaiLines(ctx, slide.subtitle, W - 88, 2);
+    ctx.fillStyle = "#fde68a";
+    subLines.forEach((l, i) => ctx.fillText(l, 44, ruleY + 42 + i * 34 + (1 - pSub) * 18));
+    ctx.restore();
+  } else if (sceneIdx === 1) {
+    // SCENE 2: Floating Glass Proof Card
+    ctx.save();
+    ctx.globalAlpha = pPill;
+    const cardY = 855 + (1 - pPill) * 40;
+    drawRoundedRectPath(ctx, 32, cardY, W - 64, 340, 28);
+    ctx.fillStyle = "rgba(8,14,30,0.58)";
+    ctx.fill();
+    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = "rgba(255,255,255,0.28)";
+    ctx.stroke();
+
+    drawRoundedRectPath(ctx, 56, cardY + 26, 220, 36, 18);
+    ctx.fillStyle = accent;
+    ctx.fill();
+    ctx.fillStyle = "#0b132b";
+    ctx.font = "700 18px Prompt, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("ผลงานจริง • รีวิวจริง", 166, cardY + 50);
+
+    ctx.textAlign = "left";
+    ctx.globalAlpha = pHead;
+    ctx.font = "700 40px Prompt, sans-serif";
+    const tLines = wrapCanvasThaiLines(ctx, slide.title, W - 112, 2);
+    ctx.fillStyle = "#ffffff";
+    tLines.forEach((l, i) => ctx.fillText(l, 56, cardY + 114 + i * 52));
+
+    ctx.globalAlpha = pSub;
+    ctx.font = "400 23px Prompt, sans-serif";
+    const sLines = wrapCanvasThaiLines(ctx, slide.subtitle, W - 112, 3);
+    ctx.fillStyle = "#e2e8f0";
+    sLines.forEach((l, i) => ctx.fillText(l, 56, cardY + 114 + tLines.length * 52 + 16 + i * 34));
+    ctx.restore();
+  } else if (sceneIdx === 2) {
+    // SCENE 3: 3 Sequential Sliding Glassmorphic Checkmark Cards!
+    ctx.save();
+    ctx.globalAlpha = pPill;
+    ctx.font = "700 38px Prompt, sans-serif";
+    ctx.shadowColor = "rgba(0,0,0,0.7)";
+    ctx.shadowBlur = 12;
+    ctx.fillStyle = "#ffffff";
+    const tLines = wrapCanvasThaiLines(ctx, slide.title, W - 80, 2);
+    tLines.forEach((l, i) => ctx.fillText(l, 40, 770 + i * 48 + (1 - pPill) * 20));
+    ctx.shadowBlur = 0;
+
+    const baseCardY = 770 + tLines.length * 48 + 20;
+    const bullets = (slide.bullets || []).slice(0, 3);
+    bullets.forEach((b, idx) => {
+      const bProg = easeOutCubic((localT - (0.14 + idx * 0.16)) / 0.22);
+      ctx.save();
+      ctx.globalAlpha = bProg;
+      const offsetX = (1 - bProg) * -70;
+      const y = baseCardY + idx * 94;
+      drawRoundedRectPath(ctx, 36 + offsetX, y, W - 72, 80, 20);
+      ctx.fillStyle = "rgba(8,14,30,0.66)";
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = "rgba(255,255,255,0.24)";
+      ctx.stroke();
+
+      // Gold checkmark circle
+      ctx.beginPath();
+      ctx.arc(76 + offsetX, y + 40, 18, 0, Math.PI * 2);
+      ctx.fillStyle = accent;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(68 + offsetX, y + 40);
+      ctx.lineTo(74 + offsetX, y + 46);
+      ctx.lineTo(85 + offsetX, y + 34);
+      ctx.strokeStyle = "#0b132b";
+      ctx.lineWidth = 3.6;
+      ctx.lineCap = "round";
+      ctx.stroke();
+
+      ctx.font = "600 20px Prompt, sans-serif";
+      ctx.fillStyle = "#ffffff";
+      const blines = wrapCanvasThaiLines(ctx, b, W - 165, 2);
+      blines.forEach((bl, li) => {
+        ctx.fillText(bl, 108 + offsetX, y + (blines.length === 1 ? 47 : 34 + li * 26));
+      });
+      ctx.restore();
+    });
+    ctx.restore();
+  } else {
+    // SCENE 4: Pulsing Gold Commercial CTA Closer with Shimmer Sweep!
+    ctx.save();
+    ctx.globalAlpha = pPill;
+    const cardY = 735 + (1 - pPill) * 40;
+    drawRoundedRectPath(ctx, 34, cardY, W - 68, 465, 32);
+    ctx.fillStyle = "rgba(8,14,30,0.66)";
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "rgba(255,255,255,0.3)";
+    ctx.stroke();
+
+    // Top kicker pill
+    const kicker = String(slide.kicker || "สิทธิ์มีจำนวนจำกัด").replace(/[\u{1F000}-\u{1FFFF}]/gu, "").trim();
+    ctx.font = "700 19px Prompt, sans-serif";
+    const kw = Math.min(W - 140, ctx.measureText(kicker).width + 50);
+    drawRoundedRectPath(ctx, (W - kw) / 2, cardY + 32, kw, 40, 20);
+    ctx.fillStyle = accent;
+    ctx.fill();
+    ctx.fillStyle = "#0b132b";
+    ctx.textAlign = "center";
+    ctx.fillText(kicker, W / 2, cardY + 59);
+
+    // Big headline
+    ctx.globalAlpha = pHead;
+    ctx.font = "700 42px Prompt, sans-serif";
+    ctx.fillStyle = "#ffffff";
+    const hLines = wrapCanvasThaiLines(ctx, slide.title, W - 120, 2);
+    hLines.forEach((l, i) => ctx.fillText(l, W / 2, cardY + 138 + i * 54));
+
+    // Pulsing CTA Button + Animated Light Sheen
+    const pulse = 1 + 0.028 * Math.sin(secTotal * 6);
+    const btnW = (W - 128) * pulse;
+    const btnH = 78 * pulse;
+    const btnX = (W - btnW) / 2;
+    const btnY = cardY + 258 - (btnH - 78) / 2;
+    ctx.save();
+    drawRoundedRectPath(ctx, btnX, btnY, btnW, btnH, 39);
+    const btnGrad = ctx.createLinearGradient(btnX, btnY, btnX + btnW, btnY);
+    btnGrad.addColorStop(0, accent);
+    btnGrad.addColorStop(1, "#f7dc88");
+    ctx.fillStyle = btnGrad;
+    ctx.fill();
+    ctx.clip();
+    // Diagonal white shimmer sweep across CTA button
+    const sweepX = btnX - 120 + ((localT * 1.8) % 1) * (btnW + 240);
+    ctx.fillStyle = "rgba(255,255,255,0.35)";
+    ctx.beginPath();
+    ctx.moveTo(sweepX, btnY);
+    ctx.lineTo(sweepX + 55, btnY);
+    ctx.lineTo(sweepX + 20, btnY + btnH);
+    ctx.lineTo(sweepX - 35, btnY + btnH);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    ctx.fillStyle = "#0b132b";
+    ctx.font = "700 25px Prompt, sans-serif";
+    ctx.textAlign = "center";
+    const ctaClean = String(slide.cta || "ทักแชทประเมินราคาฟรี").replace(/[\u{1F000}-\u{1FFFF}]/gu, "").trim();
+    ctx.fillText(ctaClean, W / 2, cardY + 306);
+
+    // Contact Info
+    const contact = [slide.phone ? `โทร: ${slide.phone}` : "", slide.line ? `LINE: ${slide.line}` : ""].filter(Boolean).join("  |  ");
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "600 22px Prompt, sans-serif";
+    ctx.fillText(contact || "ทักแชทหน้าเพจได้ตลอด 24 ชม.", W / 2, cardY + 388);
+    ctx.fillStyle = "#cbd5e1";
+    ctx.font = "400 17px Prompt, sans-serif";
+    ctx.fillText("กดลิงก์ในคอมเมนต์แรก หรือ Bio เพื่อคำนวณราคาฟรี 30 วิ", W / 2, cardY + 428);
+    ctx.restore();
+  }
+}
+
 function createBestMediaRecorder(stream) {
-  // ลอง Codec ที่เสถียรสุดบน Chrome / Edge / Firefox / Safari ตามลำดับ (เลี่ยง avc1 ที่บางรุ่นบันทึกแล้วได้ 0 ไบต์)
-  const candidates = [
-    "video/webm;codecs=vp8",
-    "video/webm;codecs=vp9",
-    "video/webm",
-    "video/mp4"
-  ];
+  const hasAudio = stream && stream.getAudioTracks && stream.getAudioTracks().length > 0;
+  const candidates = hasAudio
+    ? ["video/webm;codecs=vp8,opus", "video/webm;codecs=vp9,opus", "video/webm", "video/mp4"]
+    : ["video/webm;codecs=vp8", "video/webm;codecs=vp9", "video/webm", "video/mp4"];
   for (const mime of candidates) {
     try {
       if (typeof MediaRecorder.isTypeSupported === "function" && MediaRecorder.isTypeSupported(mime)) {
-        const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 2800000 });
+        const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 3200000 });
         return { recorder: rec, mimeType: mime };
       }
     } catch (e) {}
   }
-  // Fallback สุดท้าย: ให้เบราว์เซอร์เลือก Codec เองอัตโนมัติ (ไม่บังคับ mimeType)
   const rec = new MediaRecorder(stream);
   return { recorder: rec, mimeType: rec.mimeType || "video/webm" };
 }
@@ -4257,10 +4796,10 @@ async function handlePlayReelsPreview(recordAndDownload = false) {
   const expBtn = document.getElementById("btnExportReelsVideo");
   if (!canvas) return;
 
-  if (!currentReelsSlideUrls || currentReelsSlideUrls.length === 0) {
+  if (!currentReelsRawUrls || currentReelsRawUrls.length === 0 || !currentReelsStoryboard) {
     await refreshReelsStudioSlides();
   }
-  if (!currentReelsSlideUrls || currentReelsSlideUrls.length === 0) {
+  if (!currentReelsRawUrls || currentReelsRawUrls.length === 0) {
     showToast("⚠️ ยังไม่มีสไลด์ 9:16 กรุณากดรีเฟรชสไลด์ก่อนครับ");
     return;
   }
@@ -4270,28 +4809,53 @@ async function handlePlayReelsPreview(recordAndDownload = false) {
   if (expBtn) expBtn.disabled = true;
   if (dlLink) dlLink.classList.add("hidden");
   if (videoPlayer) videoPlayer.classList.add("hidden");
-  if (overlay) overlay.textContent = "⏳ กำลังเตรียม 4 เฟรม 9:16...";
+  if (overlay) overlay.textContent = "⏳ กำลังโหลดภาพพื้นหลัง 8K + ฟอนต์ + เพลงประกอบ...";
 
+  let audioEngine = null;
   try {
-    // ดึงจาก <img> ที่โหลดอยู่แล้วบนหน้าจอมาใช้ทันที (โหลดทีละรูปถ้ายังโหลดไม่เสร็จ กัน Render ฟรีโอเวอร์โหลด!)
-    const domImgs = Array.from(document.querySelectorAll("#reelsSlidesGrid img.reels-slide-img"));
-    const images = [];
-    for (let i = 0; i < currentReelsSlideUrls.length; i++) {
-      if (overlay) overlay.textContent = `⏳ เตรียมภาพเฟรม ${i + 1}/${currentReelsSlideUrls.length}...`;
-      const img = await loadCanvasImage(currentReelsSlideUrls[i], domImgs[i] || null);
-      images.push(img);
+    if (document.fonts && document.fonts.ready) {
+      await document.fonts.ready;
+    }
+
+    // โหลดภาพพื้นหลังคลีนๆ (ไม่มีตัวหนังสือแปะ) เพื่อทำ Kinetic Motion แยกเลเยอร์!
+    const rawImages = [];
+    for (let i = 0; i < currentReelsRawUrls.length; i++) {
+      if (overlay) overlay.textContent = `⏳ เตรียมฉากภาพยนตร์ ${i + 1}/${currentReelsRawUrls.length}...`;
+      const img = await loadCanvasImage(currentReelsRawUrls[i]);
+      rawImages.push(img);
+    }
+
+    let logoImg = null;
+    if (currentReelsStoryboard?.logoUrl) {
+      try { logoImg = await loadCanvasImage(currentReelsStoryboard.logoUrl); } catch (e) {}
     }
 
     const ctx = canvas.getContext("2d");
     const W = canvas.width;
     const H = canvas.height;
-    const slideDurationMs = 2800;
-    const fadeMs = 380;
-    const totalDurationMs = images.length * slideDurationMs;
+    const slideDurationMs = 2850;
+    const fadeMs = 420;
+    const totalDurationMs = rawImages.length * slideDurationMs;
+    const totalDurationSec = totalDurationMs / 1000;
 
-    // วาดเฟรมแรกก่อนเริ่มอัดเสมอเพื่อให้ Stream มีภาพตั้งแต่วินาทีที่ 0
-    ctx.clearRect(0, 0, W, H);
-    ctx.drawImage(images[0], 0, 0, W, H);
+    // เริ่มเครื่องเล่นเพลงประกอบ (Luxury / Upbeat / Cozy / Custom MP3)
+    const musicMood = document.getElementById("reelsMusicModeSelect")?.value || "luxury";
+    try {
+      audioEngine = await startReelsAudioTrack(musicMood, totalDurationSec, reelsCustomMp3File);
+    } catch (ae) {
+      console.warn("Audio synth skipped:", ae.message);
+    }
+
+    // วาดเฟรมแรกก่อนเริ่มอัดเสมอ
+    drawKineticReelsFrame(ctx, W, H, {
+      storyboard: currentReelsStoryboard,
+      rawImages,
+      logoImg,
+      elapsed: 0,
+      slideDurationMs,
+      fadeMs,
+      totalDurationMs
+    });
 
     let recorder = null;
     let chosenMime = "video/webm";
@@ -4299,22 +4863,26 @@ async function handlePlayReelsPreview(recordAndDownload = false) {
 
     if (recordAndDownload) {
       if (typeof MediaRecorder === "undefined" || typeof canvas.captureStream !== "function") {
-        throw new Error("เบราว์เซอร์นี้ไม่รองรับการเรนเดอร์วิดีโอ (แนะนำเปิดด้วย Chrome หรือ Edge บนคอม/Android หรือโหลดภาพ 4 เฟรมด้านข้างแทน)");
+        throw new Error("เบราว์เซอร์นี้ไม่รองรับการเรนเดอร์วิดีโอ (แนะนำเปิดด้วย Chrome หรือ Edge)");
       }
-      const stream = canvas.captureStream(30);
-      const created = createBestMediaRecorder(stream);
+      const videoStream = canvas.captureStream(30);
+      const combinedTracks = [...videoStream.getVideoTracks()];
+      if (audioEngine?.stream) {
+        combinedTracks.push(...audioEngine.stream.getAudioTracks());
+      }
+      const combinedStream = new MediaStream(combinedTracks);
+      const created = createBestMediaRecorder(combinedStream);
       recorder = created.recorder;
       chosenMime = created.mimeType;
       recorder.ondataavailable = (ev) => {
         if (ev.data && ev.data.size > 0) chunks.push(ev.data);
       };
       recorder.start(250);
-      showToast("🎬 กำลังเรนเดอร์คลิป 9:16 (11 วินาที) กรุณาเปิดหน้านี้ค้างไว้สักครู่...");
+      showToast("🎬 กำลังเรนเดอร์คลิป Kinetic Motion + เพลงประกอบ (11.4 วิ)...");
     }
 
     const startTime = performance.now();
 
-    // ใช้ setInterval 30fps (33ms) แทน requestAnimationFrame เพื่อไม่ให้ค้างเวลาสลับแท็บหรือเลื่อนจอ!
     await new Promise((resolve) => {
       const iv = setInterval(() => {
         const elapsed = performance.now() - startTime;
@@ -4323,37 +4891,30 @@ async function handlePlayReelsPreview(recordAndDownload = false) {
           resolve();
           return;
         }
-        const idx = Math.min(images.length - 1, Math.floor(elapsed / slideDurationMs));
-        const localT = (elapsed % slideDurationMs) / slideDurationMs;
-        const img = images[idx];
-
-        const zoom = 1.0 + localT * 0.065;
-        const dw = W * zoom;
-        const dh = H * zoom;
-        const dx = (W - dw) / 2;
-        const dy = (H - dh) / 2;
-
-        ctx.clearRect(0, 0, W, H);
-        ctx.globalAlpha = 1;
-        ctx.drawImage(img, dx, dy, dw, dh);
-
-        const timeLeft = slideDurationMs - (elapsed % slideDurationMs);
-        if (timeLeft < fadeMs && idx < images.length - 1) {
-          const nextAlpha = 1 - timeLeft / fadeMs;
-          ctx.globalAlpha = Math.max(0, Math.min(1, nextAlpha));
-          ctx.drawImage(images[idx + 1], 0, 0, W, H);
-          ctx.globalAlpha = 1;
-        }
+        drawKineticReelsFrame(ctx, W, H, {
+          storyboard: currentReelsStoryboard,
+          rawImages,
+          logoImg,
+          elapsed,
+          slideDurationMs,
+          fadeMs,
+          totalDurationMs
+        });
 
         if (overlay) {
           const sec = (elapsed / 1000).toFixed(1);
-          const totalSec = (totalDurationMs / 1000).toFixed(0);
+          const idx = Math.min(rawImages.length, Math.floor(elapsed / slideDurationMs) + 1);
           overlay.textContent = recordAndDownload
-            ? `🔴 กำลังเรนเดอร์คลิป... ${sec}s / ${totalSec}s`
-            : `▶️ พรีวิวคลิป 9:16 (${idx + 1}/${images.length}) • ${sec}s`;
+            ? `🔴 เรนเดอร์ Kinetic + เสียง... ${sec}s / ${totalDurationSec.toFixed(0)}s`
+            : `▶️ พรีวิว Kinetic Reels (${idx}/4) • ${sec}s`;
         }
       }, 33);
     });
+
+    if (audioEngine) {
+      audioEngine.stop();
+      audioEngine = null;
+    }
 
     if (recorder) {
       await new Promise((resolve) => {
@@ -4372,7 +4933,7 @@ async function handlePlayReelsPreview(recordAndDownload = false) {
 
       const blob = new Blob(chunks, { type: chosenMime });
       if (blob.size < 1000) {
-        throw new Error("เบราว์เซอร์อัดไฟล์วิดีโอไม่ได้ (ได้ไฟล์ขนาด 0 ไบต์) แนะนำเปิดผ่าน Google Chrome / Edge หรือกดดาวน์โหลด 4 เฟรม PNG ด้านข้างแทนครับ");
+        throw new Error("เบราว์เซอร์อัดไฟล์วิดีโอไม่ได้ (ได้ 0 ไบต์) แนะนำเปิดผ่าน Google Chrome / Edge ครับ");
       }
 
       if (lastReelsBlobUrl) URL.revokeObjectURL(lastReelsBlobUrl);
@@ -4380,13 +4941,13 @@ async function handlePlayReelsPreview(recordAndDownload = false) {
       lastReelsBlobUrl = blobUrl;
 
       const ext = chosenMime.includes("mp4") ? "mp4" : "webm";
-      const fileName = `kpn-reels-9x16-${Date.now()}.${ext}`;
+      const fileName = `kpn-kinetic-reels-${Date.now()}.${ext}`;
       const sizeMb = (blob.size / (1024 * 1024)).toFixed(2);
 
       if (dlLink) {
         dlLink.href = blobUrl;
         dlLink.download = fileName;
-        dlLink.textContent = `⬇️ กดบันทึกคลิป (${sizeMb} MB • .${ext})`;
+        dlLink.textContent = `⬇️ กดบันทึกคลิป Kinetic+เพลง (${sizeMb} MB • .${ext})`;
         dlLink.classList.remove("hidden");
       }
       if (videoPlayer) {
@@ -4394,7 +4955,6 @@ async function handlePlayReelsPreview(recordAndDownload = false) {
         videoPlayer.classList.remove("hidden");
       }
 
-      // ต้องแนบ <a> เข้า document.body ก่อนคลิก เพื่อให้ Chrome/Edge/Firefox ดาวน์โหลดได้จริง!
       const a = document.createElement("a");
       a.href = blobUrl;
       a.download = fileName;
@@ -4403,12 +4963,13 @@ async function handlePlayReelsPreview(recordAndDownload = false) {
       a.click();
       setTimeout(() => a.remove(), 1500);
 
-      if (overlay) overlay.textContent = `✅ เรนเดอร์เสร็จแล้ว (${sizeMb} MB)! ถ้าไฟล์ไม่เด้งให้กดปุ่มสีส้มด้านล่าง`;
-      showToast(`✅ เรนเดอร์คลิป 9:16 เสร็จแล้ว (${sizeMb} MB)! กดปุ่มสีส้มด้านล่างถ้าเบราว์เซอร์ไม่ได้โหลดให้อัตโนมัติ`);
+      if (overlay) overlay.textContent = `✅ เสร็จแล้ว (${sizeMb} MB พร้อมเสียงเพลง)! กดปุ่มสีส้มด้านล่างถ้าไม่เด้งโหลด`;
+      showToast(`✅ เรนเดอร์คลิป Kinetic Motion + เพลงเสร็จแล้ว (${sizeMb} MB)!`);
     } else if (overlay) {
-      overlay.textContent = "✅ จบพรีวิว — กด '🎬 เรนเดอร์ & ดาวน์โหลดคลิป' ได้เลย";
+      overlay.textContent = "✅ จบพรีวิว Kinetic Reels — กด '🎬 เรนเดอร์ & ดาวน์โหลดคลิป' ได้เลย!";
     }
   } catch (err) {
+    if (audioEngine) audioEngine.stop();
     if (overlay) overlay.textContent = "❌ " + err.message;
     showToast("❌ " + err.message);
   } finally {

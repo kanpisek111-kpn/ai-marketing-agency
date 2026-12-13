@@ -332,9 +332,141 @@ function buildPosterSvg({ themeStyle, kit, headline, subline, bullets, bgDataUri
   const badgeStartX = logoDataUri ? 132 : 44;
 
   // =====================================================================
+  // THEME -2: EDITORIAL MINIMAL FULL-BLEED (โชว์รูปเต็มจอ 85% หรูแพงสไตล์นิตยสาร!)
+  // =====================================================================
+  if (themeStyle === "editorial_minimal") {
+    const gold = kit.accentColor || "#d4af37";
+    const brandPillW = calcPillWidth(rawBadge, 22, 54, 180, 440);
+    const promoPillW = calcPillWidth(rawPromo, 21, 54, 210, 460);
+    const edHeadLines = wrapThaiText(headline, 24, 2);
+    const edHeadSize = headVisLen > 42 ? 46 : 52;
+    const edHeadY = edHeadLines.length === 1 ? 948 : 906;
+
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
+      <defs>
+        <linearGradient id="edVignette" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#050811" stop-opacity="0.58" />
+          <stop offset="22%" stop-color="#050811" stop-opacity="0.04" />
+          <stop offset="56%" stop-color="#050811" stop-opacity="0.06" />
+          <stop offset="78%" stop-color="#050811" stop-opacity="0.62" />
+          <stop offset="100%" stop-color="#050811" stop-opacity="0.93" />
+        </linearGradient>
+        <linearGradient id="edGold" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="${gold}" />
+          <stop offset="100%" stop-color="#f7dc88" />
+        </linearGradient>
+      </defs>
+
+      <!-- Full-bleed edge-to-edge hero photography -->
+      <rect width="${W}" height="${H}" fill="#0b132b" />
+      ${bgDataUri ? `<image href="${bgDataUri}" x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="xMidYMid slice" />` : ""}
+      <rect width="${W}" height="${H}" fill="url(#edVignette)" />
+
+      <!-- Thin Architectural Hairline Frame -->
+      <rect x="26" y="26" width="1148" height="1148" rx="22" fill="none" stroke="#ffffff" stroke-opacity="0.22" stroke-width="1.5" />
+
+      <!-- Minimal Floating Top Bar -->
+      ${logoDataUri
+        ? `<rect x="52" y="50" width="66" height="66" rx="33" fill="#ffffff" />
+           <clipPath id="edLogoClip"><circle cx="85" cy="83" r="30" /></clipPath>
+           <image href="${logoDataUri}" x="55" y="53" width="60" height="60" preserveAspectRatio="xMidYMid slice" clip-path="url(#edLogoClip)" />`
+        : ""}
+      <rect x="${logoDataUri ? 132 : 52}" y="56" width="${brandPillW}" height="52" rx="26" fill="rgba(10,15,28,0.55)" stroke="rgba(255,255,255,0.35)" stroke-width="1.4" />
+      <text x="${(logoDataUri ? 132 : 52) + brandPillW / 2}" y="90" text-anchor="middle" font-family="Prompt" font-weight="600" font-size="22" fill="#ffffff">${badgeText}</text>
+
+      <rect x="${W - 52 - promoPillW}" y="56" width="${promoPillW}" height="52" rx="26" fill="url(#edGold)" />
+      <text x="${W - 52 - promoPillW / 2}" y="90" text-anchor="middle" font-family="Prompt" font-weight="700" font-size="21" fill="#0b132b">${promoBadge}</text>
+
+      <!-- Editorial Full-Bleed Typography (NO heavy box!) -->
+      <rect x="56" y="${edHeadY - 62}" width="72" height="5" rx="2.5" fill="url(#edGold)" />
+      ${priceHighlight ? `<text x="144" y="${edHeadY - 52}" font-family="Prompt" font-weight="600" font-size="24" fill="#f7dc88">${priceHighlight}</text>` : ""}
+
+      ${edHeadLines
+        .map(
+          (line, idx) => `
+          <text x="58" y="${edHeadY + idx * 64 + 3}" font-family="Prompt" font-weight="700" font-size="${edHeadSize}" fill="#000000" fill-opacity="0.55">${escapeXml(line)}</text>
+          <text x="56" y="${edHeadY + idx * 64}" font-family="Prompt" font-weight="700" font-size="${edHeadSize}" fill="#ffffff">${escapeXml(line)}</text>
+        `
+        )
+        .join("\n")}
+
+      ${cleanBullets[0] ? `<text x="56" y="1028" font-family="Prompt" font-weight="400" font-size="22" fill="#e2e8f0">• ${cleanBullets[0]}   • ${cleanBullets[1] || ""}</text>` : ""}
+
+      <!-- Ultra-Sleek Translucent Glass Footer Strip -->
+      <rect x="52" y="1064" width="1096" height="84" rx="42" fill="rgba(6,11,24,0.72)" stroke="rgba(255,255,255,0.22)" stroke-width="1.5" />
+      <rect x="64" y="1076" width="440" height="60" rx="30" fill="url(#edGold)" />
+      <text x="284" y="1114" text-anchor="middle" font-family="Prompt" font-weight="700" font-size="23" fill="#0b132b">${ctaText}</text>
+      <text x="1118" y="1115" text-anchor="end" font-family="Prompt" font-weight="600" font-size="25" fill="#ffffff">${contactStr}</text>
+    </svg>`;
+  }
+
+  // =====================================================================
+  // THEME -1: BEFORE / AFTER SPLIT (แบ่งครึ่งก่อน-หลัง หยุดนิ้วสายรีโนเวท/บิ้วอิน!)
+  // =====================================================================
+  if (themeStyle === "before_after") {
+    const gold = kit.accentColor || "#d4af37";
+    const navy = kit.primaryColor || "#0b132b";
+    const photoRight = bg2DataUri || bgDataUri;
+    const baHeadLines = wrapThaiText(headline, 28, 2);
+    const baHeadY = baHeadLines.length === 1 ? 956 : 932;
+
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
+      <defs>
+        <clipPath id="baLeft"><rect x="0" y="0" width="596" height="850" /></clipPath>
+        <clipPath id="baRight"><rect x="604" y="0" width="596" height="850" /></clipPath>
+        <linearGradient id="baGold" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="${gold}" />
+          <stop offset="100%" stop-color="#f5d57a" />
+        </linearGradient>
+        <linearGradient id="baFade" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#050811" stop-opacity="0.35" />
+          <stop offset="65%" stop-color="#050811" stop-opacity="0.05" />
+          <stop offset="100%" stop-color="${navy}" stop-opacity="1" />
+        </linearGradient>
+      </defs>
+
+      <rect width="${W}" height="${H}" fill="${navy}" />
+
+      <!-- Left: BEFORE / มุมที่ 1 -->
+      ${bgDataUri ? `<image href="${bgDataUri}" x="0" y="0" width="600" height="850" preserveAspectRatio="xMidYMid slice" clip-path="url(#baLeft)" />` : ""}
+      <rect x="0" y="0" width="596" height="850" fill="#1e293b" fill-opacity="0.28" />
+
+      <!-- Right: AFTER / มุมที่ 2 -->
+      ${photoRight ? `<image href="${photoRight}" x="600" y="0" width="600" height="850" preserveAspectRatio="xMidYMid slice" clip-path="url(#baRight)" />` : ""}
+      <rect x="0" y="0" width="${W}" height="850" fill="url(#baFade)" />
+
+      <!-- Glowing Gold Center Split Divider -->
+      <rect x="596" y="0" width="8" height="850" fill="url(#baGold)" />
+      <circle cx="600" cy="425" r="46" fill="${navy}" stroke="${gold}" stroke-width="5" />
+      <text x="600" y="436" text-anchor="middle" font-family="Prompt" font-weight="700" font-size="26" fill="#f5d57a">VS</text>
+
+      <!-- Top Pills: BEFORE & AFTER -->
+      <rect x="38" y="38" width="210" height="50" rx="25" fill="rgba(15,23,42,0.82)" stroke="rgba(255,255,255,0.35)" stroke-width="1.5" />
+      <text x="143" y="71" text-anchor="middle" font-family="Prompt" font-weight="700" font-size="22" fill="#e2e8f0">BEFORE • มุม 1</text>
+
+      <rect x="${W - 268}" y="38" width="230" height="50" rx="25" fill="url(#baGold)" />
+      <text x="${W - 153}" y="71" text-anchor="middle" font-family="Prompt" font-weight="700" font-size="22" fill="#0b132b">AFTER • สวยจบจริง!</text>
+
+      <!-- Bottom Transformation Strip -->
+      <text x="52" y="876" font-family="Prompt" font-weight="600" font-size="22" fill="#f5d57a">${badgeText}   •   ${promoBadge}</text>
+      ${baHeadLines
+        .map(
+          (line, idx) =>
+            `<text x="52" y="${baHeadY + idx * 54}" font-family="Prompt" font-weight="700" font-size="${headFontSize}" fill="#ffffff">${escapeXml(line)}</text>`
+        )
+        .join("\n")}
+
+      <rect x="44" y="1060" width="1112" height="96" rx="18" fill="#060b19" stroke="${gold}" stroke-width="1.6" stroke-opacity="0.55" />
+      <rect x="62" y="1078" width="460" height="60" rx="14" fill="url(#baGold)" />
+      <text x="292" y="1116" text-anchor="middle" font-family="Prompt" font-weight="700" font-size="23" fill="#0b132b">${ctaText}</text>
+      <text x="1132" y="1117" text-anchor="end" font-family="Prompt" font-weight="700" font-size="25" fill="#f5d57a">${contactStr}</text>
+    </svg>`;
+  }
+
+  // =====================================================================
   // THEME 0: COLLAGE SHOWCASE (นิตยสารโชว์ผลงานจริง 3 มุมใน 1 โปสเตอร์!)
   // =====================================================================
-  if (themeStyle === "collage_showcase") {
+  if (themeStyle === "collage_showcase" || themeStyle === "before_after") {
     const navy = kit.primaryColor || "#0b132b";
     const gold = kit.accentColor || "#d4af37";
     const headYStart = headLines.length === 1 ? 824 : 802;
@@ -753,7 +885,7 @@ async function renderBrandPosterPng({
   const bgDataUri = await resolveImageToDataUri(chosenBgSrc || localFallback, localFallback);
   let bg2DataUri = "";
   let bg3DataUri = "";
-  if (themeStyle === "collage_showcase") {
+  if (themeStyle === "collage_showcase" || themeStyle === "before_after") {
     const src2 = freshPool.find((u) => u && u !== chosenBgSrc) || freshPool[1] || localFallback;
     const src3 = freshPool.find((u) => u && u !== chosenBgSrc && u !== src2) || freshPool[2] || localFallback;
     [bg2DataUri, bg3DataUri] = await Promise.all([
@@ -845,7 +977,7 @@ async function renderBrandPosterJpeg({
   const bgDataUri = await resolveImageToDataUri(chosenBgSrc || localFallback, localFallback);
   let bg2DataUri = "";
   let bg3DataUri = "";
-  if (themeStyle === "collage_showcase") {
+  if (themeStyle === "collage_showcase" || themeStyle === "before_after") {
     const src2 = freshPool.find((u) => u && u !== chosenBgSrc) || freshPool[1] || localFallback;
     const src3 = freshPool.find((u) => u && u !== chosenBgSrc && u !== src2) || freshPool[2] || localFallback;
     [bg2DataUri, bg3DataUri] = await Promise.all([

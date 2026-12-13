@@ -713,14 +713,18 @@ const server = http.createServer(async (req, res) => {
   }
 
   try {
-    // 0. Health Check & Cloud Keep-Alive Endpoint
-    if (pathname === "/api/health" && req.method === "GET") {
+    // 0. Health Check & Cloud Keep-Alive Endpoint (รองรับทั้ง GET และ HEAD สำหรับ UptimeRobot / cron-job.org)
+    if (pathname === "/api/health" && (req.method === "GET" || req.method === "HEAD")) {
+      if (req.method === "HEAD") {
+        res.writeHead(200, { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" });
+        return res.end();
+      }
       const now = new Date();
       return sendJSON(res, 200, {
         ok: true,
         status: "online",
         serverTimeUtc: now.toISOString(),
-        timeBangkok: now.toLocaleTimeString("en-GB", { timeZone: "Asia/Bangkok", hour: "2-digit", minute: "2-digit", second: "2-digit" }),
+        timeBangkok: now.toLocaleTimeString("en-GB", { timeZone: "Asia/Bangkok", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }),
         todayBangkok: now.toLocaleDateString("en-GB", { timeZone: "Asia/Bangkok" }),
         scheduler: db.settings.scheduler || { enabled: true, dailyTime: "09:30", autoPostWithoutApproval: false, runAllProjects: false },
         activeBrandId: db.settings.activeBrandId,
@@ -2870,20 +2874,25 @@ async function triggerDailyAutopilotRun(options = {}) {
   return { campaigns: createdCampaigns };
 }
 
-// ตรวจสอบเวลาทุกๆ 30 วินาที (ทำงานเสริมคู่กับ Cloud Cron บน GitHub Actions)
+// ตรวจสอบเวลาทุกๆ 30 วินาที (ถ้าเปิด Keep-Alive ให้ Render ตื่นไว้ตลอด จะรันตรง 09:30 น. เป๊ะทุกวันเองโดยไม่กลัว 503!)
 setInterval(() => {
   try {
     const schedulerConfig = db.settings?.scheduler || { enabled: true, dailyTime: "09:30" };
     if (!schedulerConfig.enabled) return;
 
     const now = new Date();
-    const timeStr = now.toLocaleTimeString("en-GB", { timeZone: "Asia/Bangkok", hour: "2-digit", minute: "2-digit" });
+    const timeStr = now.toLocaleTimeString("en-GB", {
+      timeZone: "Asia/Bangkok",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false
+    });
     const todayDate = now.toLocaleDateString("en-GB", { timeZone: "Asia/Bangkok" });
 
-    // ถ้าระบบตื่นช่วงรอบเช้า (09:30 - 10:30 น.) และวันนี้ยังไม่ได้รัน ให้รันตามเก็บให้อัตโนมัติทันที (ไม่รันซ้ำช่วงบ่าย/ค่ำหาก Render รีสตาร์ต)
+    // ถ้าระบบตื่นช่วงรอบเช้า (09:30 - 12:30 น.) และวันนี้ยังไม่ได้รัน ให้รันให้อัตโนมัติทันที (ไม่รันซ้ำช่วงบ่าย/ค่ำหาก Render รีสตาร์ต)
     if (
       timeStr >= schedulerConfig.dailyTime &&
-      timeStr <= "10:30" &&
+      timeStr <= "12:30" &&
       lastDailyRunDate !== todayDate &&
       schedulerConfig.lastRunDate !== todayDate
     ) {

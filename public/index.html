@@ -898,10 +898,15 @@
               <h3 style="margin:0; font-size:16.5px; color:#f9a8d4;">🎬 AI Reels &amp; TikTok Video Studio (คลิปแนวตั้ง 9:16 เปิดการมองเห็น 4–8 เท่า!)</h3>
               <small style="color:#94a3b8;">สร้างชุดสไลด์ 9:16 ระดับเอเจนซี่ 4 เฟรม (Hook → ผลงานจริง → จุดเด่น → CTA) พร้อมเรนเดอร์เป็นวิดีโอเคลื่อนไหว Ken Burns 30fps!</small>
             </div>
-            <div style="display:flex; gap:8px; flex-wrap:wrap;">
-              <button type="button" class="btn-secondary btn-sm" onclick="refreshReelsStudioSlides()">🔄 รีเฟรช 4 สไลด์ 9:16</button>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+              <select id="reelsPhotoModeSelect" onchange="refreshReelsStudioSlides()" style="padding:7px 10px; border-radius:8px; background:#0f172a; border:1px solid rgba(236,72,153,0.45); color:#f8fafc; font-size:12.5px; font-weight:600;">
+                <option value="clean_8k">🌟 ภาพ 8K สวยคลีน (ไร้ตัวหนังสือซ้อน — แนะนำ!)</option>
+                <option value="hybrid">🔀 ผสมภาพ 8K + รูปหน้างานจริง FB</option>
+                <option value="real_fb">📘 รูปจริงจากเพจ FB ล้วน (สลับรายเฟรมได้)</option>
+              </select>
+              <button type="button" class="btn-secondary btn-sm" style="border-color:rgba(245,158,11,0.6); color:#fde68a;" onclick="handleRerollReels()">🎲 รีคลิปใหม่ (สุ่มรูป+พาดหัว)</button>
               <button type="button" id="btnPlayReelsPreview" class="btn-primary btn-sm" style="background:linear-gradient(135deg,#ec4899,#8b5cf6); border:none;" onclick="handlePlayReelsPreview(false)">▶️ เล่นพรีวิวคลิป 9:16</button>
-              <button type="button" id="btnExportReelsVideo" class="btn-primary btn-sm" style="background:linear-gradient(135deg,#10b981,#0ea5e9); border:none;" onclick="handlePlayReelsPreview(true)">🎬 เรนเดอร์ &amp; ดาวน์โหลดคลิป (12 วิ)</button>
+              <button type="button" id="btnExportReelsVideo" class="btn-primary btn-sm" style="background:linear-gradient(135deg,#10b981,#0ea5e9); border:none;" onclick="handlePlayReelsPreview(true)">🎬 เรนเดอร์ &amp; ดาวน์โหลดคลิป</button>
             </div>
           </div>
 

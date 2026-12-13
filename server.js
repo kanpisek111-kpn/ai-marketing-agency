@@ -1040,16 +1040,18 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    // 0.43 AI Reels & TikTok 9:16 Storyboard Metadata (4 เฟรม 1080x1920)
+    // 0.43 AI Reels & TikTok 9:16 Storyboard Metadata (4 เฟรม 1080x1920 รองรับโหมดภาพ 8K/FB จริง + รีคลิปใหม่ได้ไม่จำกัด)
     if (pathname === "/api/reels/storyboard" && req.method === "GET") {
       const brandId = parsedUrl.searchParams.get("brandId") || db.settings.activeBrandId;
       const headline = parsedUrl.searchParams.get("headline") || "";
+      const photoMode = parsedUrl.searchParams.get("photoMode") || "clean_8k";
+      const seed = parseInt(parsedUrl.searchParams.get("seed") || "0", 10) || 0;
       const brand =
         (db.brandProfiles || []).find((b) => b.id === brandId) ||
         db.brandProfiles[0] ||
         {};
-      const storyboard = buildReelsStoryboard(brand, null, headline);
-      const qs = new URLSearchParams({ brandId: brand.id || "" });
+      const storyboard = buildReelsStoryboard(brand, null, headline, seed);
+      const qs = new URLSearchParams({ brandId: brand.id || "", photoMode, seed: String(seed) });
       if (headline) qs.set("headline", headline);
       storyboard.slides = storyboard.slides.map((s) => ({
         ...s,
@@ -1067,6 +1069,9 @@ const server = http.createServer(async (req, res) => {
       const fmt = m[2].toLowerCase() === "png" ? "png" : "jpg";
       const brandId = parsedUrl.searchParams.get("brandId") || db.settings.activeBrandId;
       const headline = parsedUrl.searchParams.get("headline") || "";
+      const photoMode = parsedUrl.searchParams.get("photoMode") || "clean_8k";
+      const seed = parseInt(parsedUrl.searchParams.get("seed") || "0", 10) || 0;
+      const photoOffset = parseInt(parsedUrl.searchParams.get("photoOffset") || "0", 10) || 0;
       const brand =
         (db.brandProfiles || []).find((b) => b.id === brandId) ||
         db.brandProfiles[0] ||
@@ -1075,6 +1080,9 @@ const server = http.createServer(async (req, res) => {
         brandProfile: brand,
         slideIndex: slideIdx,
         overrideHeadline: headline,
+        photoMode,
+        seed,
+        photoOffset,
         format: fmt
       });
       res.writeHead(200, {

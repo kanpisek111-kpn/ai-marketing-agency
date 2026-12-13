@@ -4093,11 +4093,58 @@ async function handleSyncFbRealPhotos() {
 }
 
 // ==========================================
-// 🎬 AI REELS & TIKTOK 9:16 VIDEO STUDIO (KEN BURNS 30FPS)
+// 🎬 AI REELS & TIKTOK 9:16 VIDEO STUDIO (KEN BURNS 30FPS + RE-ROLL & PER-FRAME SWAP)
 // ==========================================
 let currentReelsSlideUrls = [];
 let reelsAnimRunning = false;
 let lastReelsBlobUrl = "";
+let reelsRerollSeed = 0;
+let reelsPerFrameOffsets = [0, 0, 0, 0];
+
+function handleRerollReels() {
+  reelsRerollSeed += 1;
+  reelsPerFrameOffsets = [0, 0, 0, 0];
+  refreshReelsStudioSlides();
+  showToast(`🎲 รีคลิปใหม่รอบที่ #${reelsRerollSeed} — เปลี่ยนพาดหัว Hook + ชุดภาพใหม่ครบทั้ง 4 เฟรมแล้ว!`);
+}
+
+function handleSwapSingleReelSlide(slideIdxZeroBased) {
+  const idx = Math.max(0, Math.min(3, Number(slideIdxZeroBased) || 0));
+  reelsPerFrameOffsets[idx] = (reelsPerFrameOffsets[idx] || 0) + 1;
+  const brandId = appState.settings?.activeBrandId || "";
+  const headline = (document.getElementById("studioTestHeadline")?.value || "").trim();
+  const photoMode = document.getElementById("reelsPhotoModeSelect")?.value || "clean_8k";
+  const qs = new URLSearchParams({
+    brandId,
+    photoMode,
+    seed: String(reelsRerollSeed),
+    photoOffset: String(reelsPerFrameOffsets[idx]),
+    t: String(Date.now())
+  });
+  if (headline) qs.set("headline", headline);
+
+  const newJpgUrl = `/api/reels/preview/${idx + 1}.jpg?${qs.toString()}`;
+  const newPngUrl = `/api/reels/preview/${idx + 1}.png?${qs.toString()}`;
+  currentReelsSlideUrls[idx] = newJpgUrl;
+
+  const imgEl = document.querySelector(`#reelsSlidesGrid img.reels-slide-img[data-slide-idx="${idx}"]`);
+  if (imgEl) {
+    imgEl.src = newJpgUrl;
+    if (idx === 0) {
+      imgEl.addEventListener("load", () => {
+        const canvas = document.getElementById("reelsMotionCanvas");
+        if (canvas && imgEl.naturalWidth > 0) {
+          const ctx = canvas.getContext("2d");
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(imgEl, 0, 0, canvas.width, canvas.height);
+        }
+      }, { once: true });
+    }
+  }
+  const dlA = document.querySelector(`#reelsSlidesGrid a[data-slide-dl="${idx}"]`);
+  if (dlA) dlA.href = newPngUrl;
+  showToast(`🔄 สลับภาพใหม่เฉพาะเฟรม ${idx + 1} เรียบร้อย! (กดซ้ำเพื่อวนภาพถัดไปได้เรื่อยๆ)`);
+}
 
 async function refreshReelsStudioSlides() {
   const grid = document.getElementById("reelsSlidesGrid");
@@ -4105,7 +4152,8 @@ async function refreshReelsStudioSlides() {
 
   const brandId = appState.settings?.activeBrandId || "";
   const headline = (document.getElementById("studioTestHeadline")?.value || "").trim();
-  const qs = new URLSearchParams();
+  const photoMode = document.getElementById("reelsPhotoModeSelect")?.value || "clean_8k";
+  const qs = new URLSearchParams({ photoMode, seed: String(reelsRerollSeed) });
   if (brandId) qs.set("brandId", brandId);
   if (headline) qs.set("headline", headline);
 
@@ -4116,20 +4164,23 @@ async function refreshReelsStudioSlides() {
     const slides = data.storyboard?.slides || [];
     const ts = Date.now();
     // ใช้ JPEG สำหรับแสดงผลและเรนเดอร์คลิป (เล็กกว่า PNG 5 เท่า โหลดไวทันใจไม่ติด Timeout!)
-    currentReelsSlideUrls = slides.map((s) => `${s.jpgUrl || s.pngUrl}&t=${ts}`);
+    currentReelsSlideUrls = slides.map((s, idx) => `${s.jpgUrl || s.pngUrl}&photoOffset=${reelsPerFrameOffsets[idx] || 0}&t=${ts}`);
 
     grid.innerHTML = slides
       .map((s, idx) => {
         const imgUrl = currentReelsSlideUrls[idx];
-        const pngDl = `${s.pngUrl}&t=${ts}`;
+        const pngDl = `${s.pngUrl}&photoOffset=${reelsPerFrameOffsets[idx] || 0}&t=${ts}`;
         return `
           <div style="background:rgba(15,23,42,0.8); border:1px solid rgba(255,255,255,0.12); border-radius:12px; overflow:hidden; display:flex; flex-direction:column;">
             <div style="aspect-ratio:9/16; background:#060b18; overflow:hidden;">
               <img class="reels-slide-img" data-slide-idx="${idx}" src="${imgUrl}" crossorigin="anonymous" alt="Slide ${s.index}" style="width:100%; height:100%; object-fit:cover; display:block;" />
             </div>
-            <div style="padding:7px 8px; display:flex; justify-content:space-between; align-items:center; gap:4px;">
-              <span style="font-size:11px; color:#f9a8d4; font-weight:600;">เฟรม ${s.index}/4</span>
-              <a href="${pngDl}" download="reels-slide-${s.index}.png" style="font-size:11px; color:#7dd3fc; text-decoration:none; font-weight:600;">⬇️ PNG</a>
+            <div style="padding:7px 8px; display:flex; flex-direction:column; gap:5px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:4px;">
+                <span style="font-size:11px; color:#f9a8d4; font-weight:600;">เฟรม ${s.index}/4</span>
+                <a data-slide-dl="${idx}" href="${pngDl}" download="reels-slide-${s.index}.png" style="font-size:11px; color:#7dd3fc; text-decoration:none; font-weight:600;">⬇️ PNG</a>
+              </div>
+              <button type="button" class="btn-secondary btn-sm" style="width:100%; padding:4px 6px; font-size:11px; border-radius:7px;" onclick="handleSwapSingleReelSlide(${idx})">🔄 เปลี่ยนรูปเฟรมนี้</button>
             </div>
           </div>
         `;

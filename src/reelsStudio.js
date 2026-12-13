@@ -91,23 +91,29 @@ function getFallbackPhotosForNiche(niche) {
       "images/builtin/builtin_thai_tv_wall.jpg",
       "images/builtin/builtin_thai_modern_kitchen.jpg",
       "images/builtin/builtin_thai_walkin_closet.jpg",
-      "images/builtin/builtin_thai_bedroom_headboard.jpg"
+      "images/builtin/builtin_thai_bedroom_headboard.jpg",
+      "images/builtin/builtin_thai_entryway_foyer.jpg",
+      "images/builtin/builtin_tv_wall.jpg",
+      "images/builtin/builtin_kitchen.jpg",
+      "images/builtin/builtin_walkin_closet.jpg"
     ];
   }
   if (niche === "construction") {
     return [
       "images/construction/thai_modern_house_chiangmai.jpg",
+      "https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=1080&q=85",
+      "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1080&q=85",
       "images/builtin/builtin_thai_tv_wall.jpg",
       "images/builtin/builtin_thai_modern_kitchen.jpg",
-      "images/construction/thai_modern_house_chiangmai.jpg"
+      "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1080&q=85"
     ];
   }
   if (niche === "pet") {
     return [
       "images/pet/cozy_dog_bed_minimal.jpg",
-      "images/pet/cozy_dog_bed_minimal.jpg",
-      "images/pet/cozy_dog_bed_minimal.jpg",
-      "images/pet/cozy_dog_bed_minimal.jpg"
+      "https://images.unsplash.com/photo-1583511655857-d19b40a7a54e?auto=format&fit=crop&w=1080&q=85",
+      "https://images.unsplash.com/photo-1548199973-03cce0bbc87b?auto=format&fit=crop&w=1080&q=85",
+      "https://images.unsplash.com/photo-1587300003388-59208cc962cb?auto=format&fit=crop&w=1080&q=85"
     ];
   }
   return [
@@ -115,6 +121,40 @@ function getFallbackPhotosForNiche(niche) {
     "images/construction/thai_modern_house_chiangmai.jpg",
     "images/builtin/builtin_thai_modern_kitchen.jpg",
     "images/builtin/builtin_thai_walkin_closet.jpg"
+  ];
+}
+
+function getViralHooksForNiche(niche, brandProfile = {}) {
+  if (niche === "builtin") {
+    return [
+      "เปลี่ยนผนังโล่งให้หรูเหมือนโรงแรม 5 ดาว!",
+      "ทำบิ้วอินทั้งที ต้องเห็นภาพ 3D ก่อนผลิตจริง!",
+      "5 มุมในบ้านที่ทำบิ้วอินแล้วสวยคุ้มที่สุด",
+      "จบปัญหาครัวแคบ-ของรก ด้วยบิ้วอินสั่งตัดพอดีห้อง",
+      "โปรเจ้าของบ้านเชียงใหม่ ฟรีวัดพื้นที่ + ฟรีแบบ 3D!"
+    ];
+  }
+  if (niche === "construction") {
+    return [
+      "มีที่ดินแล้ว สร้างบ้านงบไม่เกิน 1 ล้าน ช่วยยื่นกู้ฟรี!",
+      "บ้าน 2 นอน 2 น้ำ งบไม่บานปลาย มีจริงที่เชียงใหม่-ลำพูน!",
+      "รีโนเวทบ้านเก่าให้สวยโมเดิร์น ประหยัดกว่าสร้างใหม่ครึ่งนึง",
+      "สร้างบ้านสบายใจ แบ่งจ่ายตามงวดงานจริง คุมโดยวิศวกร",
+      "ฟรีออกแบบ + ฟรีขออนุญาต + เดินเรื่องสินเชื่อครบจบ!"
+    ];
+  }
+  if (niche === "pet") {
+    return [
+      "เพราะเจ้าตัวเล็กก็อยากมีเตียงนุ่มๆ เป็นของตัวเอง!",
+      "เปลี่ยนมุมห้องให้ละมุน ด้วยเตียงน้องหมามินิมอล",
+      "อย่าให้น้องหมานอนพื้นแข็ง! เบาะนุ่มช่วยถนอมข้อต่อ",
+      "โปรเปิดตัวเพจใหม่! เตียงน้องหมาครบชุดเบาะ+หมอน",
+      "ทาสหมาห้ามพลาด เตียงนุ่มฟูถ่ายรูปขึ้นกล้องทุกมุม!"
+    ];
+  }
+  return [
+    brandProfile.brandName || "โปรโมชันพิเศษประจำเดือน",
+    "คุณภาพระดับพรีเมียม ตรงปก 100% คุมงบได้จริง"
   ];
 }
 
@@ -154,12 +194,16 @@ async function loadPhotoDataUri(src = "", fallbackRel = "") {
   return "";
 }
 
-function buildReelsStoryboard(brandProfile = {}, campaign = null, overrideHeadline = "") {
+function buildReelsStoryboard(brandProfile = {}, campaign = null, overrideHeadline = "", seed = 0) {
   const niche = detectNiche(brandProfile);
   const kit = getDefaultBrandKit(brandProfile);
   const todayPlan = campaign?.pageAnalysis?.todayPlan || brandProfile?.lastPageAnalysis?.todayPlan || null;
+  const hooks = getViralHooksForNiche(niche, brandProfile);
+  const seedNum = Math.abs(parseInt(seed, 10) || 0);
+  const rotatedHook = seedNum > 0 ? hooks[seedNum % hooks.length] : "";
   const mainHeadline =
     overrideHeadline ||
+    rotatedHook ||
     todayPlan?.title ||
     campaign?.brief?.autonomousAngle ||
     kit.tagline ||
@@ -403,6 +447,9 @@ async function renderReelsSlideBuffer({
   campaign = null,
   slideIndex = 1,
   overrideHeadline = "",
+  photoMode = "clean_8k",
+  seed = 0,
+  photoOffset = 0,
   format = "png",
   cacheKey = null
 }) {
@@ -418,18 +465,37 @@ async function renderReelsSlideBuffer({
   }
 
   const kit = getDefaultBrandKit(brandProfile);
-  const storyboard = buildReelsStoryboard(brandProfile, campaign, overrideHeadline);
+  const seedNum = Math.abs(parseInt(seed, 10) || 0);
+  const offsetNum = Math.abs(parseInt(photoOffset, 10) || 0);
+  const storyboard = buildReelsStoryboard(brandProfile, campaign, overrideHeadline, seedNum);
   const slide = storyboard.slides[idx - 1] || storyboard.slides[0];
 
-  const seed = campaign?.id
-    ? Math.abs(campaign.id.split("").reduce((acc, c) => acc + c.charCodeAt(0), 0))
-    : Math.floor(Date.now() / 60000);
-  const freshPhotos = pickFreshPhotosForBrand(brandProfile, 4, { markUsed: false, seed });
   const fallbacks = getFallbackPhotosForNiche(storyboard.niche);
-  const chosenPhoto = freshPhotos.length > 0 ? freshPhotos[(idx - 1) % freshPhotos.length] : fallbacks[(idx - 1) % fallbacks.length];
-  const fallbackRel = fallbacks[(idx - 1) % fallbacks.length];
+  const allReal = Array.isArray(kit.realPhotos) ? kit.realPhotos.filter(Boolean) : [];
+  const manualReal = allReal.filter((u) => u.startsWith("data:image/"));
 
-  const bgDataUri = await loadPhotoDataUri(chosenPhoto, fallbackRel);
+  let candidatePool = [];
+  if (photoMode === "real_fb" && allReal.length > 0) {
+    candidatePool = allReal;
+  } else if (photoMode === "hybrid") {
+    // สลับภาพ 8K สวยคลีน คู่กับรูปจริงจากเพจ FB
+    const maxLen = Math.max(fallbacks.length, Math.min(allReal.length, 16));
+    for (let i = 0; i < maxLen; i++) {
+      if (fallbacks[i % fallbacks.length]) candidatePool.push(fallbacks[i % fallbacks.length]);
+      if (allReal[i]) candidatePool.push(allReal[i]);
+    }
+  } else {
+    // โหมดแนะนำ: clean_8k (ภาพอัปโหลดเองที่สะอาด + ภาพ 8K สตูดิโอ ไร้ตัวหนังสือซ้อน 100%!)
+    candidatePool = [...manualReal, ...fallbacks];
+  }
+  if (candidatePool.length === 0) candidatePool = fallbacks;
+
+  const pickIdx = (seedNum * 3 + (idx - 1) + offsetNum) % candidatePool.length;
+  const chosenPhoto = candidatePool[pickIdx];
+  const fallbackRel = fallbacks[(idx - 1) % fallbacks.length];
+  const localSafeFallback = fallbackRel.startsWith("http") ? "images/builtin/builtin_thai_tv_wall.jpg" : fallbackRel;
+
+  const bgDataUri = await loadPhotoDataUri(chosenPhoto, localSafeFallback);
   const logoDataUri = kit.logoUrl ? await loadPhotoDataUri(kit.logoUrl, "") : "";
 
   const svg = buildReelsSlideSvg({ slide, kit, bgDataUri, logoDataUri });

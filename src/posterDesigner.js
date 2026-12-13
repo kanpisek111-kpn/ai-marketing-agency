@@ -7,6 +7,7 @@ const fs = require("fs");
 const path = require("path");
 const { Resvg } = require("@resvg/resvg-js");
 const jpeg = require("jpeg-js");
+const { pickFreshPhotosForBrand } = require("./fbPhotoSync");
 
 const ROOT_DIR = path.join(__dirname, "..");
 const FONTS_DIR = path.join(ROOT_DIR, "public", "fonts");
@@ -296,9 +297,9 @@ function calcPillWidth(text = "", fontSize = 24, padX = 56, minW = 190, maxW = 5
 }
 
 // =========================================================================
-// SVG POSTER BUILDERS (4 Agency-Grade Layouts — 1200 x 1200)
+// SVG POSTER BUILDERS (5 Agency-Grade Layouts — 1200 x 1200)
 // =========================================================================
-function buildPosterSvg({ themeStyle, kit, headline, subline, bullets, bgDataUri, logoDataUri }) {
+function buildPosterSvg({ themeStyle, kit, headline, subline, bullets, bgDataUri, bg2DataUri = "", bg3DataUri = "", logoDataUri }) {
   const W = 1200;
   const H = 1200;
 
@@ -329,6 +330,87 @@ function buildPosterSvg({ themeStyle, kit, headline, subline, bullets, bgDataUri
        <image href="${logoDataUri}" x="50" y="44" width="62" height="62" preserveAspectRatio="xMidYMid meet" />`
     : "";
   const badgeStartX = logoDataUri ? 132 : 44;
+
+  // =====================================================================
+  // THEME 0: COLLAGE SHOWCASE (นิตยสารโชว์ผลงานจริง 3 มุมใน 1 โปสเตอร์!)
+  // =====================================================================
+  if (themeStyle === "collage_showcase") {
+    const navy = kit.primaryColor || "#0b132b";
+    const gold = kit.accentColor || "#d4af37";
+    const headYStart = headLines.length === 1 ? 824 : 802;
+    const brandPillW = calcPillWidth(rawBadge, 23, 56, 200, 460);
+    const promoPillW = calcPillWidth(rawPromo, 22, 56, 220, 470);
+    const photo2 = bg2DataUri || bgDataUri;
+    const photo3 = bg3DataUri || bgDataUri;
+
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
+      <defs>
+        <clipPath id="colMain"><rect x="40" y="128" width="684" height="584" rx="24" /></clipPath>
+        <clipPath id="colTopR"><rect x="740" y="128" width="420" height="284" rx="22" /></clipPath>
+        <clipPath id="colBotR"><rect x="740" y="428" width="420" height="284" rx="22" /></clipPath>
+        <linearGradient id="colGold" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="${gold}" />
+          <stop offset="100%" stop-color="#f5d57a" />
+        </linearGradient>
+      </defs>
+
+      <rect width="${W}" height="${H}" fill="${navy}" />
+
+      <!-- Top Header Bar -->
+      ${logoDataUri
+        ? `<rect x="40" y="34" width="72" height="72" rx="16" fill="#ffffff" />
+           <image href="${logoDataUri}" x="46" y="40" width="60" height="60" preserveAspectRatio="xMidYMid meet" />`
+        : ""}
+      <rect x="${logoDataUri ? 126 : 40}" y="42" width="${brandPillW}" height="56" rx="28" fill="rgba(255,255,255,0.1)" stroke="${gold}" stroke-width="1.6" />
+      <text x="${(logoDataUri ? 126 : 40) + brandPillW / 2}" y="78" text-anchor="middle" font-family="Prompt" font-weight="700" font-size="23" fill="#ffffff">${badgeText}</text>
+
+      <rect x="${W - 40 - promoPillW}" y="42" width="${promoPillW}" height="56" rx="28" fill="url(#colGold)" />
+      <text x="${W - 40 - promoPillW / 2}" y="78" text-anchor="middle" font-family="Prompt" font-weight="700" font-size="22" fill="#0b132b">${promoBadge}</text>
+
+      <!-- 3-Photo Real Project Magazine Grid -->
+      <rect x="40" y="128" width="684" height="584" rx="24" fill="#1e293b" />
+      ${bgDataUri ? `<image href="${bgDataUri}" x="40" y="128" width="684" height="584" preserveAspectRatio="xMidYMid slice" clip-path="url(#colMain)" />` : ""}
+      <rect x="40" y="128" width="684" height="584" rx="24" fill="none" stroke="${gold}" stroke-width="2.5" stroke-opacity="0.55" />
+
+      <rect x="740" y="128" width="420" height="284" rx="22" fill="#1e293b" />
+      ${photo2 ? `<image href="${photo2}" x="740" y="128" width="420" height="284" preserveAspectRatio="xMidYMid slice" clip-path="url(#colTopR)" />` : ""}
+      <rect x="740" y="128" width="420" height="284" rx="22" fill="none" stroke="${gold}" stroke-width="2" stroke-opacity="0.45" />
+
+      <rect x="740" y="428" width="420" height="284" rx="22" fill="#1e293b" />
+      ${photo3 ? `<image href="${photo3}" x="740" y="428" width="420" height="284" preserveAspectRatio="xMidYMid slice" clip-path="url(#colBotR)" />` : ""}
+      <rect x="740" y="428" width="420" height="284" rx="22" fill="none" stroke="${gold}" stroke-width="2" stroke-opacity="0.45" />
+
+      <!-- Real Project Tag on Hero -->
+      <rect x="60" y="652" width="236" height="42" rx="21" fill="rgba(11,19,43,0.86)" stroke="${gold}" stroke-width="1.5" />
+      <text x="178" y="680" text-anchor="middle" font-family="Prompt" font-weight="700" font-size="19" fill="#f5d57a">ผลงานหน้างานจริง 100%</text>
+
+      <!-- Headline & Offer -->
+      ${priceHighlight ? `<text x="48" y="746" font-family="Prompt" font-weight="600" font-size="22" fill="#f5d57a">${priceHighlight}</text>` : ""}
+      ${headLines
+        .map(
+          (line, idx) =>
+            `<text x="48" y="${headYStart + idx * 52}" font-family="Prompt" font-weight="700" font-size="${headFontSize}" fill="#ffffff">${escapeXml(line)}</text>`
+        )
+        .join("\n")}
+
+      <!-- 3 Compact Value Bullets -->
+      ${cleanBullets
+        .map(
+          (b, idx) => `
+          <circle cx="62" cy="${922 + idx * 42}" r="10" fill="url(#colGold)" />
+          ${svgCheckPath(62, 922 + idx * 42, "#0b132b")}
+          <text x="86" y="${930 + idx * 42}" font-family="Prompt" font-weight="500" font-size="22" fill="#e2e8f0">${b}</text>
+        `
+        )
+        .join("\n")}
+
+      <!-- Footer Contact Bar -->
+      <rect x="40" y="1062" width="1120" height="94" rx="16" fill="#060b19" stroke="${gold}" stroke-width="1.4" stroke-opacity="0.5" />
+      <rect x="58" y="1079" width="460" height="60" rx="12" fill="url(#colGold)" />
+      <text x="288" y="1117" text-anchor="middle" font-family="Prompt" font-weight="700" font-size="23" fill="#0b132b">${ctaText}</text>
+      <text x="1136" y="1118" text-anchor="end" font-family="Prompt" font-weight="700" font-size="25" fill="#f5d57a">${contactStr}</text>
+    </svg>`;
+  }
 
   // =====================================================================
   // THEME 1: COZY CUTE (สำหรับ บ้านรักน้องหมา — โทนครีมละมุน อบอุ่น น่ารัก)
@@ -657,21 +739,28 @@ async function renderBrandPosterPng({
 
   const subline = todayPlan?.angle || kit.tagline || "";
 
-  // เลือกภาพพื้นหลัง: 1) รูปที่ระบุ 2) คลังรูปจริงของเพจนั้นๆ 3) รูปประจำแคมเปญ 4) รูปท้องถิ่นความละเอียดสูง
-  const realPhotos = Array.isArray(kit.realPhotos) ? kit.realPhotos.filter(Boolean) : [];
-  let chosenBgSrc = overridePhotoUrl || "";
-  if (!chosenBgSrc && realPhotos.length > 0) {
-    const seed = campaign?.id
-      ? Math.abs(campaign.id.split("").reduce((acc, c) => acc + c.charCodeAt(0), 0))
-      : Date.now();
-    chosenBgSrc = realPhotos[seed % realPhotos.length];
-  }
+  // เลือกภาพพื้นหลังแบบไม่ซ้ำ (Shuffle-Bag Anti-Repeat): 1) รูปที่ระบุ 2) รูปจริงที่ยังไม่เคยใช้จากคลัง 60 รูป 3) รูปท้องถิ่น
+  const seed = campaign?.id
+    ? Math.abs(campaign.id.split("").reduce((acc, c) => acc + c.charCodeAt(0), 0))
+    : Math.floor(Date.now() / 60000);
+  const freshPool = pickFreshPhotosForBrand(brandProfile, 3, { markUsed: false, seed });
+  let chosenBgSrc = overridePhotoUrl || freshPool[0] || "";
   if (!chosenBgSrc && campaign?.visualAssets?.rawPhotoUrl) {
     chosenBgSrc = campaign.visualAssets.rawPhotoUrl;
   }
 
   const localFallback = pickLocalFallbackPhoto(niche, `${headline} ${brandProfile.brandName || ""}`);
   const bgDataUri = await resolveImageToDataUri(chosenBgSrc || localFallback, localFallback);
+  let bg2DataUri = "";
+  let bg3DataUri = "";
+  if (themeStyle === "collage_showcase") {
+    const src2 = freshPool.find((u) => u && u !== chosenBgSrc) || freshPool[1] || localFallback;
+    const src3 = freshPool.find((u) => u && u !== chosenBgSrc && u !== src2) || freshPool[2] || localFallback;
+    [bg2DataUri, bg3DataUri] = await Promise.all([
+      resolveImageToDataUri(src2, localFallback),
+      resolveImageToDataUri(src3, localFallback)
+    ]);
+  }
   const logoDataUri = kit.logoUrl ? await resolveImageToDataUri(kit.logoUrl, "") : "";
 
   const svg = buildPosterSvg({
@@ -681,6 +770,8 @@ async function renderBrandPosterPng({
     subline,
     bullets: kit.bullets,
     bgDataUri,
+    bg2DataUri,
+    bg3DataUri,
     logoDataUri
   });
 
@@ -741,20 +832,27 @@ async function renderBrandPosterJpeg({
     brandProfile.brandName;
   const subline = todayPlan?.angle || kit.tagline || "";
 
-  const realPhotos = Array.isArray(kit.realPhotos) ? kit.realPhotos.filter(Boolean) : [];
-  let chosenBgSrc = overridePhotoUrl || "";
-  if (!chosenBgSrc && realPhotos.length > 0) {
-    const seed = campaign?.id
-      ? Math.abs(campaign.id.split("").reduce((acc, c) => acc + c.charCodeAt(0), 0))
-      : Date.now();
-    chosenBgSrc = realPhotos[seed % realPhotos.length];
-  }
+  const seed = campaign?.id
+    ? Math.abs(campaign.id.split("").reduce((acc, c) => acc + c.charCodeAt(0), 0))
+    : Math.floor(Date.now() / 60000);
+  const freshPool = pickFreshPhotosForBrand(brandProfile, 3, { markUsed: false, seed });
+  let chosenBgSrc = overridePhotoUrl || freshPool[0] || "";
   if (!chosenBgSrc && campaign?.visualAssets?.rawPhotoUrl) {
     chosenBgSrc = campaign.visualAssets.rawPhotoUrl;
   }
 
   const localFallback = pickLocalFallbackPhoto(niche, `${headline} ${brandProfile.brandName || ""}`);
   const bgDataUri = await resolveImageToDataUri(chosenBgSrc || localFallback, localFallback);
+  let bg2DataUri = "";
+  let bg3DataUri = "";
+  if (themeStyle === "collage_showcase") {
+    const src2 = freshPool.find((u) => u && u !== chosenBgSrc) || freshPool[1] || localFallback;
+    const src3 = freshPool.find((u) => u && u !== chosenBgSrc && u !== src2) || freshPool[2] || localFallback;
+    [bg2DataUri, bg3DataUri] = await Promise.all([
+      resolveImageToDataUri(src2, localFallback),
+      resolveImageToDataUri(src3, localFallback)
+    ]);
+  }
   const logoDataUri = kit.logoUrl ? await resolveImageToDataUri(kit.logoUrl, "") : "";
 
   const svg = buildPosterSvg({
@@ -764,6 +862,8 @@ async function renderBrandPosterJpeg({
     subline,
     bullets: kit.bullets,
     bgDataUri,
+    bg2DataUri,
+    bg3DataUri,
     logoDataUri
   });
 

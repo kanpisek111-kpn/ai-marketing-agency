@@ -1,4 +1,5 @@
 const { getLeadMagnetUrl } = require("./growthSuite");
+const { pickFreshPhotosForBrand } = require("./fbPhotoSync");
 // src/socialPublisher.js
 // ระบบจัดการลิงก์เพจหลัก (FB / TikTok / IG / LINE / Web) และระบบสั่งโพสต์ลงเพจอัตโนมัติ (Social Auto-Publisher)
 
@@ -272,9 +273,9 @@ async function publishToFacebookPage({ pageId, pageAccessToken, message, link, i
   const { cleanCaptionNoLinks, firstCommentText } = splitCaptionAndFirstComment(message, brandProfile);
   const allImages = [imageUrl, ...(Array.isArray(extraImageUrls) ? extraImageUrls : [])]
     .filter((u, idx, arr) => u && u.startsWith("http") && arr.indexOf(u) === idx)
-    .slice(0, 4);
+    .slice(0, 6);
 
-  // 1. โหมดอัลบั้ม Multi-Photo (2-4 รูป: โปสเตอร์กราฟิก + ภาพผลงานจริง 8K) เพื่อดัน Reach ออร์แกนิกแรงสุด
+  // 1. โหมดอัลบั้ม Multi-Photo (2-6 รูป: โปสเตอร์กราฟิก + ภาพผลงานจริงไม่ซ้ำ 5 รูป -> ขึ้นตาราง "+2/+3" ดัน Reach สูงสุด!)
   if (allImages.length >= 2) {
     try {
       const mediaIds = [];
@@ -579,10 +580,10 @@ async function executeSocialPublish({ brandProfile, platforms, contentText, camp
     if (pageId && pageToken) {
       try {
         const extraImages = [];
-        const realBrandPhotos = Array.isArray(brandProfile?.brandKit?.realPhotos)
-          ? brandProfile.brandKit.realPhotos.filter((u) => typeof u === "string" && u.startsWith("https://"))
-          : [];
-        for (const rp of realBrandPhotos.slice(0, 3)) {
+        // หยิบรูปจริงที่ยังไม่เคยใช้สูงสุด 5 รูปจากสำรับ Shuffle-Bag (markUsed: true เพื่อไม่ให้โพสต์พรุ่งนี้ซ้ำรูปเดิม!)
+        const freshDeck = pickFreshPhotosForBrand(brandProfile, 5, { markUsed: true })
+          .filter((u) => typeof u === "string" && u.startsWith("https://"));
+        for (const rp of freshDeck) {
           if (rp !== postImageUrl && !extraImages.includes(rp)) extraImages.push(rp);
         }
         if (extraImages.length === 0 && visualAssets?.rawPhotoUrl && visualAssets.rawPhotoUrl.startsWith("http") && visualAssets.rawPhotoUrl !== postImageUrl) {

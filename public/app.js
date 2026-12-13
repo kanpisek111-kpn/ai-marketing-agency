@@ -3687,6 +3687,14 @@ async function loadGraphicStudio() {
     setVal("bkThemeStyle", currentBrandKit.themeStyle || "luxury_editorial");
 
     renderStudioRealPhotosGrid();
+    const poolBadge = document.getElementById("studioPhotoPoolBadge");
+    if (poolBadge) {
+      const totalP = (currentBrandKit.realPhotos || []).length;
+      const usedP = (currentBrandKit.usedPhotoKeys || []).length;
+      poolBadge.textContent = totalP > 0
+        ? `🃏 คลังรูปจริงทั้งหมด ${totalP} รูป • สลับไม่ซ้ำอัตโนมัติ (ใช้ไปแล้ว ${Math.min(usedP, totalP)}/${totalP} รูป • โพสต์ละสูงสุด 6 รูป)`
+        : `💡 กดปุ่ม "📘 ดูดรูปจริง + โลโก้จากเพจ FB" เพื่อดึงรูปผลงานจริงสูงสุด 60 รูปอัตโนมัติ`;
+    }
     refreshStudioPosterPreview();
     if (typeof refreshReelsStudioSlides === "function") refreshReelsStudioSlides();
     const toggleCloserEl = document.getElementById("toggleLineAiCloser");
@@ -4063,6 +4071,14 @@ async function handleSyncFbRealPhotos() {
     if (data.brandProfiles) appState.brandProfiles = data.brandProfiles;
     if (data.brandKit) currentBrandKit = data.brandKit;
     renderStudioRealPhotosGrid();
+    const poolBadge = document.getElementById("studioPhotoPoolBadge");
+    if (poolBadge) {
+      const totalP = (currentBrandKit.realPhotos || []).length;
+      const usedP = (currentBrandKit.usedPhotoKeys || []).length;
+      poolBadge.textContent = totalP > 0
+        ? `🃏 คลังรูปจริงทั้งหมด ${totalP} รูป • สลับไม่ซ้ำอัตโนมัติ (ใช้ไปแล้ว ${Math.min(usedP, totalP)}/${totalP} รูป • โพสต์ละสูงสุด 6 รูป)`
+        : `💡 กดปุ่ม "📘 ดูดรูปจริง + โลโก้จากเพจ FB" เพื่อดึงรูปผลงานจริงสูงสุด 60 รูปอัตโนมัติ`;
+    }
     refreshStudioPosterPreview();
     refreshReelsStudioSlides();
     showToast(`✅ ดูดรูปหน้างานจริง ${r0?.addedPhotos || 0} รูป${r0?.logoUrl ? " + โลโก้เพจ" : ""} สำเร็จ! อัปเดตลงโปสเตอร์ & คลิป Reels แล้ว`);

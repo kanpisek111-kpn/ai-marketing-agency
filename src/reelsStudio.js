@@ -8,6 +8,7 @@ const path = require("path");
 const { Resvg } = require("@resvg/resvg-js");
 const jpeg = require("jpeg-js");
 const { getDefaultBrandKit, detectNiche } = require("./posterDesigner");
+const { pickFreshPhotosForBrand } = require("./fbPhotoSync");
 
 const ROOT_DIR = path.join(__dirname, "..");
 const FONTS_DIR = path.join(ROOT_DIR, "public", "fonts");
@@ -420,9 +421,12 @@ async function renderReelsSlideBuffer({
   const storyboard = buildReelsStoryboard(brandProfile, campaign, overrideHeadline);
   const slide = storyboard.slides[idx - 1] || storyboard.slides[0];
 
-  const realPhotos = Array.isArray(kit.realPhotos) ? kit.realPhotos.filter(Boolean) : [];
+  const seed = campaign?.id
+    ? Math.abs(campaign.id.split("").reduce((acc, c) => acc + c.charCodeAt(0), 0))
+    : Math.floor(Date.now() / 60000);
+  const freshPhotos = pickFreshPhotosForBrand(brandProfile, 4, { markUsed: false, seed });
   const fallbacks = getFallbackPhotosForNiche(storyboard.niche);
-  const chosenPhoto = realPhotos.length > 0 ? realPhotos[(idx - 1) % realPhotos.length] : fallbacks[(idx - 1) % fallbacks.length];
+  const chosenPhoto = freshPhotos.length > 0 ? freshPhotos[(idx - 1) % freshPhotos.length] : fallbacks[(idx - 1) % fallbacks.length];
   const fallbackRel = fallbacks[(idx - 1) % fallbacks.length];
 
   const bgDataUri = await loadPhotoDataUri(chosenPhoto, fallbackRel);

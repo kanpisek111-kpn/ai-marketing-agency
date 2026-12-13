@@ -758,8 +758,9 @@
             </div>
 
             <div style="margin-top:12px;">
-              <label style="font-size:12px; color:#94a3b8; display:block; margin-bottom:6px;">สลับสไตล์กราฟิก (4 ธีมระดับเอเจนซี่):</label>
+              <label style="font-size:12px; color:#94a3b8; display:block; margin-bottom:6px;">สลับสไตล์กราฟิก (5 ธีมระดับเอเจนซี่):</label>
               <div style="display:grid; grid-template-columns:repeat(2, 1fr); gap:8px; margin-bottom:12px;">
+                <button type="button" class="btn-secondary btn-sm" onclick="handleStudioSelectTheme('collage_showcase')" style="grid-column:span 2; background:linear-gradient(135deg,rgba(212,175,55,0.22),rgba(99,102,241,0.22)); border-color:rgba(212,175,55,0.55); color:#fde68a;">📸 Magazine Collage 3 รูป (โชว์งานจริง 3 มุมในภาพเดียว!)</button>
                 <button type="button" class="btn-secondary btn-sm" onclick="handleStudioSelectTheme('luxury_editorial')">👑 Luxury (บิ้วอิน)</button>
                 <button type="button" class="btn-secondary btn-sm" onclick="handleStudioSelectTheme('clean_trust')">🏗️ Clean Trust (สร้างบ้าน)</button>
                 <button type="button" class="btn-secondary btn-sm" onclick="handleStudioSelectTheme('cozy_cute')">🐶 Cozy Cute (น้องหมา)</button>
@@ -836,6 +837,7 @@
                   <div class="form-group">
                     <label>ธีมกราฟิกเริ่มต้น</label>
                     <select id="bkThemeStyle">
+                      <option value="collage_showcase">📸 Magazine Collage 3 รูป (โชว์หลายมุม)</option>
                       <option value="luxury_editorial">👑 Luxury Editorial</option>
                       <option value="clean_trust">🏗️ Clean Trust</option>
                       <option value="cozy_cute">🐶 Cozy Cute</option>
@@ -872,7 +874,8 @@
                 </div>
               </div>
 
-              <div id="studioRealPhotosGrid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(96px, 1fr)); gap:8px; margin-bottom:12px;">
+              <div id="studioPhotoPoolBadge" style="font-size:12px; color:#93c5fd; margin-bottom:8px;"></div>
+              <div id="studioRealPhotosGrid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(84px, 1fr)); gap:8px; margin-bottom:12px; max-height:230px; overflow-y:auto; padding-right:4px;">
                 <!-- Rendered by JS -->
               </div>
 

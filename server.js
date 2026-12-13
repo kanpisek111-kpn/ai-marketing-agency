@@ -991,7 +991,7 @@ const server = http.createServer(async (req, res) => {
           ? incoming.bullets.map((s) => String(s || "").trim()).filter(Boolean).slice(0, 3)
           : currentKit.bullets,
         realPhotos: Array.isArray(incoming.realPhotos)
-          ? incoming.realPhotos.filter(Boolean).slice(0, 12)
+          ? incoming.realPhotos.filter(Boolean).slice(0, 65)
           : currentKit.realPhotos
       };
 
@@ -1024,7 +1024,7 @@ const server = http.createServer(async (req, res) => {
 
       const results = [];
       for (const b of targets) {
-        const resSync = await syncRealPhotosIntoBrandKit(b, { forceRefresh: true, maxPhotos: 8 });
+        const resSync = await syncRealPhotosIntoBrandKit(b, { forceRefresh: true, maxPhotos: 60 });
         results.push({ brandId: b.id, brandName: b.brandName, ...resSync });
       }
       saveDB(db);
@@ -2904,7 +2904,7 @@ async function hydrateFacebookTokensFromEnv() {
       let syncedBrands = 0;
       for (const b of db.brandProfiles || []) {
         if (b.fbPageId && b.fbPageAccessToken) {
-          const sr = await syncRealPhotosIntoBrandKit(b, { forceRefresh: false, maxPhotos: 8 });
+          const sr = await syncRealPhotosIntoBrandKit(b, { forceRefresh: false, maxPhotos: 60 });
           if (sr.ok && !sr.cached && sr.addedPhotos > 0) syncedBrands++;
         }
       }

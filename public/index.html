@@ -910,9 +910,10 @@
             <div style="display:flex; flex-direction:column; align-items:center; gap:8px;">
               <div style="width:100%; max-width:260px; aspect-ratio:9/16; border-radius:22px; overflow:hidden; border:3px solid rgba(236,72,153,0.55); background:#060b18; box-shadow:0 16px 40px rgba(0,0,0,0.6); position:relative;">
                 <canvas id="reelsMotionCanvas" width="720" height="1280" style="width:100%; height:100%; display:block; object-fit:cover;"></canvas>
-                <div id="reelsStatusOverlay" style="position:absolute; bottom:10px; left:10px; right:10px; text-align:center; background:rgba(6,11,24,0.78); color:#fde68a; font-size:11.5px; padding:5px 8px; border-radius:8px; pointer-events:none;">กด "▶️ เล่นพรีวิวคลิป" หรือ "🎬 ดาวน์โหลดคลิป"</div>
+                <div id="reelsStatusOverlay" style="position:absolute; bottom:10px; left:10px; right:10px; text-align:center; background:rgba(6,11,24,0.84); color:#fde68a; font-size:11.5px; padding:6px 8px; border-radius:8px; pointer-events:none;">กด "▶️ เล่นพรีวิวคลิป" หรือ "🎬 ดาวน์โหลดคลิป"</div>
               </div>
-              <a id="reelsDownloadVideoLink" class="btn-primary btn-sm hidden" style="width:100%; max-width:260px; text-align:center; text-decoration:none; background:linear-gradient(135deg,#f59e0b,#d97706); border:none; border-radius:10px;">⬇️ บันทึกไฟล์วิดีโอ Reels/TikTok</a>
+              <a id="reelsDownloadVideoLink" class="btn-primary btn-sm hidden" style="width:100%; max-width:260px; text-align:center; text-decoration:none; background:linear-gradient(135deg,#f59e0b,#d97706); border:none; border-radius:10px; padding:10px; font-weight:700;">⬇️ บันทึกไฟล์วิดีโอ Reels/TikTok</a>
+              <video id="reelsRecordedVideoPlayer" controls playsinline class="hidden" style="width:100%; max-width:260px; border-radius:14px; border:1px solid rgba(255,255,255,0.18); background:#000;"></video>
             </div>
 
             <!-- 4 Live Vertical Slides Grid -->

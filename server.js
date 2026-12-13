@@ -1079,7 +1079,7 @@ const server = http.createServer(async (req, res) => {
       });
       res.writeHead(200, {
         "Content-Type": fmt === "png" ? "image/png" : "image/jpeg",
-        "Cache-Control": "no-store",
+        "Cache-Control": "public, max-age=300",
         "Access-Control-Allow-Origin": "*"
       });
       return res.end(buf);

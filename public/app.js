@@ -4097,6 +4097,7 @@ async function handleSyncFbRealPhotos() {
 // ==========================================
 let currentReelsSlideUrls = [];
 let reelsAnimRunning = false;
+let lastReelsBlobUrl = "";
 
 async function refreshReelsStudioSlides() {
   const grid = document.getElementById("reelsSlidesGrid");
@@ -4114,52 +4115,85 @@ async function refreshReelsStudioSlides() {
     const data = await res.json();
     const slides = data.storyboard?.slides || [];
     const ts = Date.now();
-    currentReelsSlideUrls = slides.map((s) => `${s.pngUrl}&t=${ts}`);
+    // ใช้ JPEG สำหรับแสดงผลและเรนเดอร์คลิป (เล็กกว่า PNG 5 เท่า โหลดไวทันใจไม่ติด Timeout!)
+    currentReelsSlideUrls = slides.map((s) => `${s.jpgUrl || s.pngUrl}&t=${ts}`);
 
     grid.innerHTML = slides
       .map((s, idx) => {
         const imgUrl = currentReelsSlideUrls[idx];
+        const pngDl = `${s.pngUrl}&t=${ts}`;
         return `
           <div style="background:rgba(15,23,42,0.8); border:1px solid rgba(255,255,255,0.12); border-radius:12px; overflow:hidden; display:flex; flex-direction:column;">
             <div style="aspect-ratio:9/16; background:#060b18; overflow:hidden;">
-              <img src="${imgUrl}" alt="Slide ${s.index}" style="width:100%; height:100%; object-fit:cover; display:block;" />
+              <img class="reels-slide-img" data-slide-idx="${idx}" src="${imgUrl}" crossorigin="anonymous" alt="Slide ${s.index}" style="width:100%; height:100%; object-fit:cover; display:block;" />
             </div>
             <div style="padding:7px 8px; display:flex; justify-content:space-between; align-items:center; gap:4px;">
               <span style="font-size:11px; color:#f9a8d4; font-weight:600;">เฟรม ${s.index}/4</span>
-              <a href="${imgUrl}" download="reels-slide-${s.index}.png" style="font-size:11px; color:#7dd3fc; text-decoration:none; font-weight:600;">⬇️ PNG</a>
+              <a href="${pngDl}" download="reels-slide-${s.index}.png" style="font-size:11px; color:#7dd3fc; text-decoration:none; font-weight:600;">⬇️ PNG</a>
             </div>
           </div>
         `;
       })
       .join("");
 
-    // วาดเฟรมแรกเป็นหน้าปกบนเครื่องเล่นมือถือทันที
-    if (currentReelsSlideUrls[0]) {
-      const canvas = document.getElementById("reelsMotionCanvas");
-      if (canvas) {
-        const ctx = canvas.getContext("2d");
-        const img = new Image();
-        img.crossOrigin = "anonymous";
-        img.onload = () => {
+    // วาดเฟรมแรกเป็นหน้าปกบนเครื่องเล่นมือถือทันทีเมื่อโหลดเสร็จ
+    const firstImgEl = grid.querySelector("img.reels-slide-img");
+    if (firstImgEl) {
+      const drawCover = () => {
+        const canvas = document.getElementById("reelsMotionCanvas");
+        if (canvas && firstImgEl.naturalWidth > 0) {
+          const ctx = canvas.getContext("2d");
           ctx.clearRect(0, 0, canvas.width, canvas.height);
-          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        };
-        img.src = currentReelsSlideUrls[0];
-      }
+          ctx.drawImage(firstImgEl, 0, 0, canvas.width, canvas.height);
+        }
+      };
+      if (firstImgEl.complete && firstImgEl.naturalWidth > 0) drawCover();
+      else firstImgEl.addEventListener("load", drawCover, { once: true });
     }
   } catch (err) {
     console.warn("refreshReelsStudioSlides error:", err.message);
   }
 }
 
-function loadCanvasImage(url) {
+function loadCanvasImage(url, existingImgEl = null) {
   return new Promise((resolve, reject) => {
+    if (existingImgEl && existingImgEl.complete && existingImgEl.naturalWidth > 0) {
+      return resolve(existingImgEl);
+    }
     const img = new Image();
     img.crossOrigin = "anonymous";
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error("โหลดภาพสไลด์ไม่สำเร็จ"));
+    const timer = setTimeout(() => reject(new Error("โหลดภาพสไลด์นานเกินไป กรุณากดลองใหม่อีกครั้ง")), 25000);
+    img.onload = () => {
+      clearTimeout(timer);
+      resolve(img);
+    };
+    img.onerror = () => {
+      clearTimeout(timer);
+      reject(new Error("โหลดภาพสไลด์ไม่สำเร็จ"));
+    };
     img.src = url;
   });
+}
+
+function createBestMediaRecorder(stream) {
+  // ลอง Codec ที่เสถียรสุดบน Chrome / Edge / Firefox / Safari ตามลำดับ (เลี่ยง avc1 ที่บางรุ่นบันทึกแล้วได้ 0 ไบต์)
+  const candidates = [
+    "video/webm;codecs=vp8",
+    "video/webm;codecs=vp9",
+    "video/webm",
+    "video/mp4"
+  ];
+  for (const mime of candidates) {
+    try {
+      if (typeof MediaRecorder.isTypeSupported === "function" && MediaRecorder.isTypeSupported(mime)) {
+        const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 2800000 });
+        return { recorder: rec, mimeType: mime };
+      }
+    } catch (e) {}
+  }
+  // Fallback สุดท้าย: ให้เบราว์เซอร์เลือก Codec เองอัตโนมัติ (ไม่บังคับ mimeType)
+  const rec = new MediaRecorder(stream);
+  return { recorder: rec, mimeType: rec.mimeType || "video/webm" };
 }
 
 async function handlePlayReelsPreview(recordAndDownload = false) {
@@ -4167,6 +4201,7 @@ async function handlePlayReelsPreview(recordAndDownload = false) {
   const canvas = document.getElementById("reelsMotionCanvas");
   const overlay = document.getElementById("reelsStatusOverlay");
   const dlLink = document.getElementById("reelsDownloadVideoLink");
+  const videoPlayer = document.getElementById("reelsRecordedVideoPlayer");
   const playBtn = document.getElementById("btnPlayReelsPreview");
   const expBtn = document.getElementById("btnExportReelsVideo");
   if (!canvas) return;
@@ -4183,42 +4218,57 @@ async function handlePlayReelsPreview(recordAndDownload = false) {
   if (playBtn) playBtn.disabled = true;
   if (expBtn) expBtn.disabled = true;
   if (dlLink) dlLink.classList.add("hidden");
-  if (overlay) overlay.textContent = "⏳ กำลังโหลด 4 เฟรม 9:16 ระดับ HD...";
+  if (videoPlayer) videoPlayer.classList.add("hidden");
+  if (overlay) overlay.textContent = "⏳ กำลังเตรียม 4 เฟรม 9:16...";
 
   try {
-    const images = await Promise.all(currentReelsSlideUrls.map((u) => loadCanvasImage(u)));
+    // ดึงจาก <img> ที่โหลดอยู่แล้วบนหน้าจอมาใช้ทันที (โหลดทีละรูปถ้ายังโหลดไม่เสร็จ กัน Render ฟรีโอเวอร์โหลด!)
+    const domImgs = Array.from(document.querySelectorAll("#reelsSlidesGrid img.reels-slide-img"));
+    const images = [];
+    for (let i = 0; i < currentReelsSlideUrls.length; i++) {
+      if (overlay) overlay.textContent = `⏳ เตรียมภาพเฟรม ${i + 1}/${currentReelsSlideUrls.length}...`;
+      const img = await loadCanvasImage(currentReelsSlideUrls[i], domImgs[i] || null);
+      images.push(img);
+    }
+
     const ctx = canvas.getContext("2d");
     const W = canvas.width;
     const H = canvas.height;
-    const slideDurationMs = 3000;
-    const fadeMs = 420;
+    const slideDurationMs = 2800;
+    const fadeMs = 380;
     const totalDurationMs = images.length * slideDurationMs;
 
+    // วาดเฟรมแรกก่อนเริ่มอัดเสมอเพื่อให้ Stream มีภาพตั้งแต่วินาทีที่ 0
+    ctx.clearRect(0, 0, W, H);
+    ctx.drawImage(images[0], 0, 0, W, H);
+
     let recorder = null;
-    const chunks = [];
     let chosenMime = "video/webm";
+    const chunks = [];
 
     if (recordAndDownload) {
-      if (typeof MediaRecorder === "undefined" || !canvas.captureStream) {
-        throw new Error("เบราว์เซอร์นี้ไม่รองรับการอัดวิดีโออัตโนมัติ (แนะนำใช้ Chrome/Edge)");
+      if (typeof MediaRecorder === "undefined" || typeof canvas.captureStream !== "function") {
+        throw new Error("เบราว์เซอร์นี้ไม่รองรับการเรนเดอร์วิดีโอ (แนะนำเปิดด้วย Chrome หรือ Edge บนคอม/Android หรือโหลดภาพ 4 เฟรมด้านข้างแทน)");
       }
       const stream = canvas.captureStream(30);
-      const mimeCandidates = ["video/mp4;codecs=avc1", "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"];
-      chosenMime = mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m)) || "video/webm";
-      recorder = new MediaRecorder(stream, { mimeType: chosenMime, videoBitsPerSecond: 3500000 });
+      const created = createBestMediaRecorder(stream);
+      recorder = created.recorder;
+      chosenMime = created.mimeType;
       recorder.ondataavailable = (ev) => {
         if (ev.data && ev.data.size > 0) chunks.push(ev.data);
       };
-      recorder.start(200);
-      showToast("🎬 กำลังเรนเดอร์คลิป Reels/TikTok 9:16 (12 วินาที) กรุณารอสักครู่...");
+      recorder.start(250);
+      showToast("🎬 กำลังเรนเดอร์คลิป 9:16 (11 วินาที) กรุณาเปิดหน้านี้ค้างไว้สักครู่...");
     }
 
     const startTime = performance.now();
 
+    // ใช้ setInterval 30fps (33ms) แทน requestAnimationFrame เพื่อไม่ให้ค้างเวลาสลับแท็บหรือเลื่อนจอ!
     await new Promise((resolve) => {
-      function drawFrame(now) {
-        const elapsed = now - startTime;
+      const iv = setInterval(() => {
+        const elapsed = performance.now() - startTime;
         if (elapsed >= totalDurationMs) {
+          clearInterval(iv);
           resolve();
           return;
         }
@@ -4226,7 +4276,6 @@ async function handlePlayReelsPreview(recordAndDownload = false) {
         const localT = (elapsed % slideDurationMs) / slideDurationMs;
         const img = images[idx];
 
-        // Ken Burns Smooth Slow-Zoom (1.00 -> 1.07)
         const zoom = 1.0 + localT * 0.065;
         const dw = W * zoom;
         const dh = H * zoom;
@@ -4237,7 +4286,6 @@ async function handlePlayReelsPreview(recordAndDownload = false) {
         ctx.globalAlpha = 1;
         ctx.drawImage(img, dx, dy, dw, dh);
 
-        // Crossfade smoothly into next slide
         const timeLeft = slideDurationMs - (elapsed % slideDurationMs);
         if (timeLeft < fadeMs && idx < images.length - 1) {
           const nextAlpha = 1 - timeLeft / fadeMs;
@@ -4248,38 +4296,66 @@ async function handlePlayReelsPreview(recordAndDownload = false) {
 
         if (overlay) {
           const sec = (elapsed / 1000).toFixed(1);
+          const totalSec = (totalDurationMs / 1000).toFixed(0);
           overlay.textContent = recordAndDownload
-            ? `🔴 กำลังเรนเดอร์คลิป 9:16... ${sec}s / ${(totalDurationMs / 1000).toFixed(0)}s`
+            ? `🔴 กำลังเรนเดอร์คลิป... ${sec}s / ${totalSec}s`
             : `▶️ พรีวิวคลิป 9:16 (${idx + 1}/${images.length}) • ${sec}s`;
         }
-        requestAnimationFrame(drawFrame);
-      }
-      requestAnimationFrame(drawFrame);
+      }, 33);
     });
 
     if (recorder) {
       await new Promise((resolve) => {
         recorder.onstop = resolve;
-        recorder.stop();
+        try {
+          if (recorder.state === "recording") {
+            if (typeof recorder.requestData === "function") recorder.requestData();
+            recorder.stop();
+          } else {
+            resolve();
+          }
+        } catch (e) {
+          resolve();
+        }
       });
+
       const blob = new Blob(chunks, { type: chosenMime });
+      if (blob.size < 1000) {
+        throw new Error("เบราว์เซอร์อัดไฟล์วิดีโอไม่ได้ (ได้ไฟล์ขนาด 0 ไบต์) แนะนำเปิดผ่าน Google Chrome / Edge หรือกดดาวน์โหลด 4 เฟรม PNG ด้านข้างแทนครับ");
+      }
+
+      if (lastReelsBlobUrl) URL.revokeObjectURL(lastReelsBlobUrl);
       const blobUrl = URL.createObjectURL(blob);
+      lastReelsBlobUrl = blobUrl;
+
       const ext = chosenMime.includes("mp4") ? "mp4" : "webm";
       const fileName = `kpn-reels-9x16-${Date.now()}.${ext}`;
+      const sizeMb = (blob.size / (1024 * 1024)).toFixed(2);
 
       if (dlLink) {
         dlLink.href = blobUrl;
         dlLink.download = fileName;
+        dlLink.textContent = `⬇️ กดบันทึกคลิป (${sizeMb} MB • .${ext})`;
         dlLink.classList.remove("hidden");
       }
+      if (videoPlayer) {
+        videoPlayer.src = blobUrl;
+        videoPlayer.classList.remove("hidden");
+      }
+
+      // ต้องแนบ <a> เข้า document.body ก่อนคลิก เพื่อให้ Chrome/Edge/Firefox ดาวน์โหลดได้จริง!
       const a = document.createElement("a");
       a.href = blobUrl;
       a.download = fileName;
+      a.style.display = "none";
+      document.body.appendChild(a);
       a.click();
-      if (overlay) overlay.textContent = `✅ เรนเดอร์เสร็จแล้ว! ดาวน์โหลดไฟล์ ${fileName} เรียบร้อย`;
-      showToast("✅ เรนเดอร์คลิปแนวตั้ง 9:16 (12 วิ) เสร็จสมบูรณ์! นำไปลง TikTok / FB Reels / IG Reels ได้เลย!");
+      setTimeout(() => a.remove(), 1500);
+
+      if (overlay) overlay.textContent = `✅ เรนเดอร์เสร็จแล้ว (${sizeMb} MB)! ถ้าไฟล์ไม่เด้งให้กดปุ่มสีส้มด้านล่าง`;
+      showToast(`✅ เรนเดอร์คลิป 9:16 เสร็จแล้ว (${sizeMb} MB)! กดปุ่มสีส้มด้านล่างถ้าเบราว์เซอร์ไม่ได้โหลดให้อัตโนมัติ`);
     } else if (overlay) {
-      overlay.textContent = "✅ จบพรีวิว 12 วิ — กด '🎬 เรนเดอร์ & ดาวน์โหลดคลิป' ได้เลย";
+      overlay.textContent = "✅ จบพรีวิว — กด '🎬 เรนเดอร์ & ดาวน์โหลดคลิป' ได้เลย";
     }
   } catch (err) {
     if (overlay) overlay.textContent = "❌ " + err.message;
